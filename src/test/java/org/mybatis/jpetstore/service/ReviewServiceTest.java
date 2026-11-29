@@ -1,0 +1,117 @@
+/*
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+package org.mybatis.jpetstore.service;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mybatis.jpetstore.domain.Review;
+import org.mybatis.jpetstore.mapper.ReviewMapper;
+
+@ExtendWith(MockitoExtension.class)
+class ReviewServiceTest {
+
+  @Mock
+  private ReviewMapper reviewMapper;
+
+  @InjectMocks
+  private ReviewService reviewService;
+
+  @Test
+  void addReview() {
+    Review review = review("j2ee", 5, "건강하게 잘 자라요.");
+
+    reviewService.addReview(review);
+
+    verify(reviewMapper).insertReview(review);
+  }
+
+  @Test
+  void addReviewRejectsStarOutOfRange() {
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 0, "별점 0점")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 6, "별점 6점")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).insertReview(any());
+  }
+
+  @Test
+  void addReviewRejectsBlankContent() {
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 3, null)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 3, "")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 3, "   ")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).insertReview(any());
+  }
+
+  @Test
+  void addReviewRejectsTooLongContent() {
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 3, "가".repeat(256))))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).insertReview(any());
+  }
+
+  @Test
+  void deleteOwnReview() {
+    when(reviewMapper.getReview(1)).thenReturn(review("j2ee", 5, "내 리뷰"));
+
+    reviewService.deleteReview(1, "j2ee");
+
+    verify(reviewMapper).deleteReview(1);
+  }
+
+  @Test
+  void deleteReviewRejectsOtherUser() {
+    when(reviewMapper.getReview(1)).thenReturn(review("j2ee", 5, "j2ee의 리뷰"));
+
+    assertThatThrownBy(() -> reviewService.deleteReview(1, "ACID")).isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).deleteReview(anyInt());
+  }
+
+  @Test
+  void deleteReviewRejectsMissingReview() {
+    when(reviewMapper.getReview(999)).thenReturn(null);
+
+    assertThatThrownBy(() -> reviewService.deleteReview(999, "j2ee")).isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).deleteReview(anyInt());
+  }
+
+  private Review review(String userId, int star, String content) {
+    Review review = new Review();
+    review.setProductId("FI-SW-01");
+    review.setUserId(userId);
+    review.setStar(star);
+    review.setContent(content);
+    return review;
+  }
+
+}
