@@ -184,3 +184,18 @@ create table quiz (
 );
 
 create index quizProd on quiz (productid);
+
+create table review (
+    reviewid serial,
+    productid varchar(10) not null,
+    userid varchar(80) not null,
+    star int not null,
+    content varchar(255) not null,
+    createdat timestamp default now(),
+    constraint pk_review primary key (reviewid),
+    constraint fk_review_1 foreign key (productid) references product (productid),
+    constraint fk_review_2 foreign key (userid) references account (userid),
+    constraint ck_review_star check (star between 1 and 5)
+);
+
+create index reviewProd on review (productid);
