@@ -18,9 +18,12 @@ package org.mybatis.jpetstore.web.controllers;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -104,8 +107,30 @@ public class QuizController {
     if (quizSession == null || index < 0 || index >= quizSession.getQuestions().size()) {
       return "redirect:/quiz";
     }
+    // a right answer keeps the card on this question with its explanation; "다음 문제" moves on
     quizSession.getQuestions().get(index).choose(choice);
-    return "redirect:/quiz#q" + (index + 1);
+    return "redirect:/quiz#animal" + quizSession.getAnimalNumber(index);
+  }
+
+  /**
+   * Shows another question in the card of an animal: a solved one, or the next one once the current one is solved.
+   *
+   * @param index
+   *          the question index (0-based)
+   * @param session
+   *          the session
+   *
+   * @return the string
+   */
+  @PostMapping("/move")
+  public String move(@RequestParam("index") int index, HttpSession session) {
+    Cart cart = (Cart) session.getAttribute("cart");
+    QuizSession quizSession = cart == null ? null : getCurrentQuizSession(session, cart);
+    if (quizSession == null || index < 0 || index >= quizSession.getQuestions().size()) {
+      return "redirect:/quiz";
+    }
+    quizSession.moveTo(index, quizSession.getQuestions().get(index).getProductId());
+    return "redirect:/quiz#animal" + quizSession.getAnimalNumber(index);
   }
 
   /**
@@ -204,6 +229,8 @@ public class QuizController {
 
     private final List<String> productIds;
     private final List<QuizQuestion> questions = new ArrayList<>();
+    /** Question shown in the card of each animal, as a position within the questions about that animal. */
+    private final Map<String, Integer> positions = new HashMap<>();
 
     public QuizSession(List<String> productIds, List<Quiz> quizList) {
       this.productIds = new ArrayList<>(productIds);
@@ -247,6 +274,138 @@ public class QuizController {
 
     public boolean isPassed() {
       return getSolvedCount() == questions.size();
+    }
+
+    /**
+     * The questions grouped by animal, in quiz order, each with the question its card shows.
+     *
+     * @return one entry per animal
+     */
+    public List<AnimalQuiz> getAnimals() {
+      Map<String, List<Integer>> indexesByProduct = new LinkedHashMap<>();
+      for (int i = 0; i < questions.size(); i++) {
+        indexesByProduct.computeIfAbsent(questions.get(i).getProductId(), key -> new ArrayList<>()).add(i);
+      }
+      List<AnimalQuiz> animals = new ArrayList<>();
+      for (Map.Entry<String, List<Integer>> entry : indexesByProduct.entrySet()) {
+        int position = positions.getOrDefault(entry.getKey(), 0);
+        animals.add(new AnimalQuiz(animals.size() + 1, entry.getValue(), position));
+      }
+      return animals;
+    }
+
+    /**
+     * The 1-based number of the animal card holding a question.
+     *
+     * @param index
+     *          the question index (0-based)
+     *
+     * @return the card number
+     */
+    public int getAnimalNumber(int index) {
+      String productId = questions.get(index).getProductId();
+      for (AnimalQuiz animal : getAnimals()) {
+        if (animal.getProductId().equals(productId)) {
+          return animal.getNumber();
+        }
+      }
+      return 1;
+    }
+
+    /**
+     * Shows the question at {@code index} in the card of its animal. Ignored if the index belongs to another animal or
+     * if an earlier question of that animal is still unsolved (no skipping ahead).
+     *
+     * @param index
+     *          the question index (0-based)
+     * @param productId
+     *          the animal whose card moves
+     */
+    public void moveTo(int index, String productId) {
+      if (index < 0 || index >= questions.size() || !questions.get(index).getProductId().equals(productId)) {
+        return;
+      }
+      int position = 0;
+      for (int i = 0; i < index; i++) {
+        QuizQuestion question = questions.get(i);
+        if (question.getProductId().equals(productId)) {
+          if (!question.isSolved()) {
+            return;
+          }
+          position++;
+        }
+      }
+      positions.put(productId, position);
+    }
+
+    /**
+     * The questions about one animal, shown one at a time in a single card.
+     */
+    public class AnimalQuiz {
+
+      private final int number;
+      private final List<Integer> indexes;
+      private final int position;
+
+      AnimalQuiz(int number, List<Integer> indexes, int position) {
+        this.number = number;
+        this.indexes = indexes;
+        this.position = Math.max(0, Math.min(position, indexes.size() - 1));
+      }
+
+      public int getNumber() {
+        return number;
+      }
+
+      public String getProductId() {
+        return getCurrent().getProductId();
+      }
+
+      public String getProductName() {
+        return getCurrent().getProductName();
+      }
+
+      public int getSize() {
+        return indexes.size();
+      }
+
+      /** 1-based number of the shown question within this animal. */
+      public int getQuestionNumber() {
+        return position + 1;
+      }
+
+      /** Index (in the whole quiz) of the shown question. */
+      public int getCurrentIndex() {
+        return indexes.get(position);
+      }
+
+      public QuizQuestion getCurrent() {
+        return questions.get(getCurrentIndex());
+      }
+
+      public int getSolvedCount() {
+        int count = 0;
+        for (int index : indexes) {
+          if (questions.get(index).isSolved()) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      public boolean isComplete() {
+        return getSolvedCount() == indexes.size();
+      }
+
+      /** Index of the previous question, or -1 on the first one. */
+      public int getPreviousIndex() {
+        return position > 0 ? indexes.get(position - 1) : -1;
+      }
+
+      /** Index of the next question once the shown one is solved, or -1. */
+      public int getNextIndex() {
+        return getCurrent().isSolved() && position < indexes.size() - 1 ? indexes.get(position + 1) : -1;
+      }
     }
 
     /**
@@ -309,6 +468,10 @@ public class QuizController {
 
     public int getWrongCount() {
       return wrongChoices.size();
+    }
+
+    public String getProductId() {
+      return quiz.getProductId();
     }
 
     public String getProductName() {

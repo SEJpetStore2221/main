@@ -27,6 +27,14 @@
     #Quiz .QuizCard { border: 1px solid #ccc; background: #f7f7f7; padding: 1.5ex 2ex; margin: 2ex 0; }
     #Quiz .QuizCard.Solved { border-color: #54c07a; }
     #Quiz .QuizMeta { font-size: 1.6ex; color: #666; }
+    #Quiz .QuizHead { display: flex; justify-content: space-between; align-items: baseline; }
+    #Quiz .QuizAnimal { font-size: 2ex; font-weight: bold; color: #005e21; }
+    #Quiz .QuizStep { font-size: 1.7ex; color: #666; }
+    #Quiz .QuizNav { display: flex; justify-content: space-between; margin: 1.5ex 0 0; }
+    #Quiz .QuizNav .Spacer { flex: 1; }
+    #Quiz .QuizNavButton { font-family: inherit; font-size: 1.7ex; padding: .6ex 1.5ex; background: #fff; border: 1px solid #005e21; color: #005e21; cursor: pointer; }
+    #Quiz .QuizNavButton:hover { background: #e6f5eb; }
+    #Quiz .QuizDone { margin: 1.5ex 0 0; font-weight: bold; color: #005e21; }
     #Quiz .QuizQuestion { font-size: 2.2ex; font-weight: bold; margin: 1ex 0 1.5ex; }
     #Quiz form { margin: 0; }
     #Quiz .QuizChoice {
@@ -55,8 +63,8 @@
         <h2>구매 전 퀴즈</h2>
         <p class="QuizIntro">
             데려오기 전에 꼭 알아야 할 사육 지식을 장바구니에 담은 동물마다 3문제씩 확인해요.
-            틀린 보기는 X 표시와 함께 지워지고, 정답을 고를 때까지 남은 보기에서 다시 고를 수 있어요.
-            모든 문제를 맞히면 결제로 넘어갈 수 있습니다.
+            동물마다 한 칸에서 한 문제씩 풀고, 정답을 맞히면 해설을 확인한 뒤 "다음 문제"로 넘어가요. 이전 문제로 돌아가 해설을 다시 볼 수도 있어요.
+            틀린 보기는 X 표시와 함께 지워지고, 모든 문제를 맞히면 결제로 넘어갈 수 있습니다.
         </p>
 
         <c:choose>
@@ -68,13 +76,18 @@
             </c:otherwise>
         </c:choose>
 
-        <c:forEach var="question" items="${quizSession.questions}" varStatus="status">
-            <div id="q${status.count}" class="QuizCard${question.solved ? ' Solved' : ''}">
-                <div class="QuizMeta">문제 ${status.count} · <c:out value="${question.productName}" /></div>
+        <c:forEach var="animal" items="${quizSession.animals}">
+            <c:set var="question" value="${animal.current}" />
+            <div id="animal${animal.number}" class="QuizCard${animal.complete ? ' Solved' : ''}">
+                <div class="QuizHead">
+                    <span class="QuizAnimal"><c:out value="${animal.productName}" /></span>
+                    <span class="QuizStep">문제 ${animal.questionNumber} / ${animal.size} · 맞힌 문제 ${animal.solvedCount}</span>
+                </div>
+
                 <p class="QuizQuestion"><c:out value="${question.question}" /></p>
 
                 <form method="post" action="${pageContext.request.contextPath}/quiz/answer">
-                    <input type="hidden" name="index" value="${status.index}" />
+                    <input type="hidden" name="index" value="${animal.currentIndex}" />
                     <c:forEach var="choice" items="${question.choiceStates}">
                         <c:choose>
                             <c:when test="${choice.status == 'OPEN'}">
@@ -110,6 +123,25 @@
                         <c:if test="${question.wrongCount > 0}">(오답 ${question.wrongCount}번 후 정답)</c:if><br />
                         <c:out value="${question.explanation}" />
                     </div>
+                </c:if>
+
+                <div class="QuizNav">
+                    <c:if test="${animal.previousIndex >= 0}">
+                        <form method="post" action="${pageContext.request.contextPath}/quiz/move">
+                            <input type="hidden" name="index" value="${animal.previousIndex}" />
+                            <button type="submit" class="QuizNavButton">‹ 이전 문제</button>
+                        </form>
+                    </c:if>
+                    <span class="Spacer"></span>
+                    <c:if test="${animal.nextIndex >= 0}">
+                        <form method="post" action="${pageContext.request.contextPath}/quiz/move">
+                            <input type="hidden" name="index" value="${animal.nextIndex}" />
+                            <button type="submit" class="QuizNavButton Next">다음 문제 ›</button>
+                        </form>
+                    </c:if>
+                </div>
+                <c:if test="${animal.complete}">
+                    <p class="QuizDone"><c:out value="${animal.productName}" /> 퀴즈를 모두 맞혔어요!</p>
                 </c:if>
             </div>
         </c:forEach>
