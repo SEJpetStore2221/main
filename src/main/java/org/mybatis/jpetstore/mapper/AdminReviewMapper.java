@@ -38,6 +38,8 @@ public interface AdminReviewMapper {
 
   Long getVersion(int reviewId);
 
+  ModeratedReview getReview(int reviewId);
+
   Integer lockReview(int reviewId);
 
   void save(@Param("reviewId") int reviewId, @Param("approved") int approved, @Param("username") String username,

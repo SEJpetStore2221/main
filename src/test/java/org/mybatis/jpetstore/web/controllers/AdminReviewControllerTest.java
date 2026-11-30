@@ -77,7 +77,7 @@ class AdminReviewControllerTest {
     session.setAttribute("adminReviewCsrf", "token");
     mvc.perform(post("/admin/reviews/1").session(session).param("approved", "0").param("reason", "근거 확인")
         .param("csrf", "token").param("version", "0").param("page", "2"))
-        .andExpect(redirectedUrl("/admin/reviews?page=2&status=PENDING&sort=ID_ASC")).andExpect(result -> {
+        .andExpect(redirectedUrl("/admin/reviews/1?page=2&status=PENDING&sort=ID_ASC")).andExpect(result -> {
           org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("errorReason")).isEqualTo("근거 확인");
           org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("errorReviewId")).isEqualTo(1);
           org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("moderationError"))
@@ -108,5 +108,23 @@ class AdminReviewControllerTest {
     when(access.isAdmin("admin")).thenReturn(true, false);
     org.assertj.core.api.Assertions.assertThat(advice.adminAccess(request)).isTrue();
     org.assertj.core.api.Assertions.assertThat(advice.adminAccess(request)).isFalse();
+  }
+
+  @Test
+  void detailViewPreservesListContext() throws Exception {
+    org.mybatis.jpetstore.domain.ModeratedReview review = new org.mybatis.jpetstore.domain.ModeratedReview();
+    review.setReviewId(1);
+    when(service.getReview("admin", 1)).thenReturn(review);
+    when(service.normalizeQuery("Bulldog")).thenReturn("Bulldog");
+    mvc.perform(get("/admin/reviews/1").session(login()).param("status", "APPROVED").param("page", "2")
+        .param("sort", "ID_ASC").param("query", "Bulldog")).andExpect(result -> {
+          org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getViewName())
+              .isEqualTo("admin/ReviewDetail");
+          org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getModel().get("review"))
+              .isSameAs(review);
+          org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getModel().get("page")).isEqualTo(2);
+          org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getModel().get("query"))
+              .isEqualTo("Bulldog");
+        });
   }
 }

@@ -23,7 +23,7 @@
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <title><c:out value="${adminTitle}"/> · JPetStore 관리자</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/jpetstore.css"/>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/jpetstore.css?v=${applicationScope.assetVersion}"/>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/admin.css?v=${applicationScope.assetVersion}"/>
     <c:if test="${not empty adminStylesheet}"><link rel="stylesheet" href="${pageContext.request.contextPath}/css/<c:out value='${adminStylesheet}'/>?v=${applicationScope.assetVersion}"/></c:if>
 </head>

@@ -42,3 +42,6 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U jpetstore -d jpetstore < sr
 - 새 관리자 화면은 adminSection, adminTitle, 선택적으로 adminStylesheet를 모델에 넣고 공통 JSP를 포함합니다.
 - PR 2에서 `/admin/quizzes` 컨트롤러·메뉴를 추가합니다. 현재 퀴즈 메뉴는 노출하지 않습니다.
 - Shopify 공통 메뉴 구조와 Django의 별도 /admin/ 진입·권한 구조를 참고했습니다.
+
+## 후기 상세 검수
+목록은 번호·상품·작성자·상태·검수 버튼으로 구성합니다. `/admin/reviews/{reviewId}`에서 원문·별점·작성일·검수 정보와 처리 폼을 확인합니다. 목록으로 돌아갈 때 검색·정렬·페이지를 유지하며, 처리 오류는 상세 화면에서 입력 사유와 함께 표시합니다. 관리자 로고는 `/admin/`, 상품 화면 이동은 별도 링크입니다. 공통 CSS에는 배포 버전을 붙여 구버전 캐시를 갱신합니다.

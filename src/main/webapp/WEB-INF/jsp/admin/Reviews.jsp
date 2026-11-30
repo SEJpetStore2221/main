@@ -56,44 +56,19 @@
     <div class="AdminTableWrap">
         <table class="AdminTable">
             <caption>총 ${totalCount}건 중 ${rangeStart}–${rangeEnd}건</caption>
-            <colgroup>
-                <col style="width:6%"/><col style="width:16%"/><col style="width:9%"/>
-                <col style="width:8%"/><col style="width:14%"/><col style="width:8%"/><col style="width:39%"/>
-            </colgroup>
-            <thead><tr><th scope="col">번호</th><th scope="col">상품</th><th scope="col">작성자</th><th scope="col">별점</th><th scope="col">작성일</th><th scope="col">상태</th><th scope="col">내용 및 검수</th></tr></thead>
+            <colgroup><col style="width:8%"/><col style="width:34%"/><col style="width:20%"/><col style="width:14%"/><col style="width:24%"/></colgroup>
+            <thead><tr><th scope="col">번호</th><th scope="col">상품</th><th scope="col">작성자</th><th scope="col">상태</th><th scope="col">검수</th></tr></thead>
             <tbody>
-            <c:if test="${empty reviews}"><tr><td colspan="7" class="AdminEmpty"><c:choose><c:when test="${not empty query}">검색 결과가 없습니다. 검색어를 변경하거나 초기화하세요.</c:when><c:when test="${status == 'PENDING'}">검수 대기 중인 후기가 없습니다.</c:when><c:when test="${status == 'APPROVED'}">통과한 후기가 없습니다.</c:when><c:otherwise>반려한 후기가 없습니다.</c:otherwise></c:choose></td></tr></c:if>
+            <c:if test="${empty reviews}"><tr><td colspan="5" class="AdminEmpty"><c:choose><c:when test="${not empty query}">검색 결과가 없습니다. 검색어를 변경하거나 초기화하세요.</c:when><c:when test="${status == 'PENDING'}">검수 대기 중인 후기가 없습니다.</c:when><c:when test="${status == 'APPROVED'}">통과한 후기가 없습니다.</c:when><c:otherwise>반려한 후기가 없습니다.</c:otherwise></c:choose></td></tr></c:if>
             <c:forEach var="review" items="${reviews}">
                 <tr>
                     <td>${review.reviewId}</td>
                     <td><c:out value="${review.productName}"/></td>
                     <td><c:out value="${review.userId}"/></td>
-                    <td>${review.star} / 5</td>
-                    <td><c:out value="${review.createdAt.toLocalDate()}"/></td>
                     <td><span class="AdminStatus ${review.status}"><c:choose><c:when test="${review.status == 'APPROVED'}">통과</c:when><c:when test="${review.status == 'REJECTED'}">반려</c:when><c:otherwise>대기</c:otherwise></c:choose></span></td>
-                    <td class="AdminDetailCell">
-                        <details ${errorReviewId == review.reviewId ? 'open' : ''}>
-                            <summary>내용 확인 및 검수</summary>
-                            <p class="AdminReviewContent"><c:out value="${review.content}"/></p>
-                            <c:if test="${not empty review.reviewedAt}">
-                                <p class="AdminReviewMeta">최종 검수자: <c:out value="${review.reviewedBy}"/> · 최종 검수일: <c:out value="${review.reviewedAt.toLocalDate()}"/> <c:out value="${review.reviewedAt.toLocalTime().withNano(0)}"/></p>
-                            </c:if>
-                            <c:if test="${errorReviewId == review.reviewId}"><p class="AdminInlineError" role="alert"><c:out value="${moderationError}"/></p></c:if>
-                            <form method="post" class="AdminReviewForm" action="${pageContext.request.contextPath}/admin/reviews/${review.reviewId}">
-                                <input type="hidden" name="page" value="${page}"/>
-                                <input type="hidden" name="version" value="${review.version}"/>
-                                <input type="hidden" name="csrf" value="${sessionScope.adminReviewCsrf}"/>
-                                <input type="hidden" name="status" value="${status}"/>
-                                <input type="hidden" name="sort" value="${sort}"/>
-                                <input type="hidden" name="query" value="<c:out value='${query}'/>"/>
-                                <label for="reason-${review.reviewId}">반려 사유</label>
-                                <textarea id="reason-${review.reviewId}" name="reason" maxlength="500" rows="3" required placeholder="반려 시 사유를 입력하세요"><c:out value="${errorReviewId == review.reviewId ? errorReason : review.rejectionReason}"/></textarea>
-                                <div class="AdminActions">
-                                    <button type="submit" name="approved" value="1" formnovalidate class="AdminApprove" ${review.status == 'APPROVED' ? 'disabled' : ''}>통과</button>
-                                    <button type="submit" name="approved" value="0" class="AdminReject" ${review.status == 'REJECTED' ? 'disabled' : ''}>반려</button>
-                                </div>
-                            </form>
-                        </details>
+                    <td>
+                        <c:url var="detailUrl" value="/admin/reviews/${review.reviewId}"><c:param name="status" value="${status}"/><c:param name="sort" value="${sort}"/><c:param name="query" value="${query}"/><c:param name="page" value="${page}"/></c:url>
+                        <a class="Button AdminReviewLink" href="<c:out value='${detailUrl}'/>">검수</a>
                     </td>
                 </tr>
             </c:forEach>

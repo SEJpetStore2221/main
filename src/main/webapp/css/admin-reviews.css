@@ -67,3 +67,13 @@
 .AdminError { border: 1px solid #963b32; background: #fff4f2; padding: 1em; margin: 1em 0; }
 .AdminError p { padding: .5em 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .AdminInlineError { padding: .5em 0; color: #963b32; }
+
+#Catalog .AdminTable { min-width: 0; }
+.AdminTable th, .AdminTable td { white-space: normal; overflow-wrap: anywhere; }
+#Catalog a.AdminReviewLink.Button { display: inline-block; padding: .5em 1em; font-size: inherit; white-space: nowrap; }
+.AdminReviewDetail { max-width: 850px; margin: auto; }
+.AdminReviewInfo { display: grid; grid-template-columns: 8em minmax(0,1fr); gap: .7em 1em; padding: 1em; background: #ececec; }
+.AdminReviewInfo dt { font-weight: bold; }
+.AdminReviewInfo dd { margin: 0; overflow-wrap: anywhere; }
+.AdminReviewBody { margin: 1.5em 0; padding: 1em; border: 1px solid #ccc; }
+.AdminReviewDetail .AdminActions { margin-top: 1em; }

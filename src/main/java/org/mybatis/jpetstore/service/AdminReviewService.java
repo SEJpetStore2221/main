@@ -74,6 +74,14 @@ public class AdminReviewService {
     return mapper.listFiltered(status, (page - 1) * 20, sort, normalizeQuery(query));
   }
 
+  public ModeratedReview getReview(String username, int reviewId) {
+    requireAdmin(username);
+    ModeratedReview review = mapper.getReview(reviewId);
+    if (review == null)
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "삭제되었거나 존재하지 않는 후기입니다.");
+    return review;
+  }
+
   public int count(String status) {
     return count(status, "");
   }

@@ -24,7 +24,7 @@
 <html lang="en">
 
 <head>
-    <link rel="StyleSheet" href="${pageContext.request.contextPath}/css/jpetstore.css" type="text/css" media="screen" />
+    <link rel="StyleSheet" href="${pageContext.request.contextPath}/css/jpetstore.css?v=${applicationScope.assetVersion}" type="text/css" media="screen" />
     <meta name="generator" content="HTML Tidy for Linux/x86 (vers 1st November 2002), see www.w3.org" />
     <title>JPetStore Demo</title>
     <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />

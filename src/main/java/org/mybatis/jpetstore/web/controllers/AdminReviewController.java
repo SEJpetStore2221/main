@@ -82,6 +82,32 @@ public class AdminReviewController {
     return "admin/Reviews";
   }
 
+  @GetMapping("/{reviewId}")
+  public String detail(@PathVariable("reviewId") int reviewId,
+      @RequestParam(value = "status", defaultValue = "PENDING") String status,
+      @RequestParam(value = "sort", defaultValue = "ID_ASC") String sort,
+      @RequestParam(value = "query", defaultValue = "") String query,
+      @RequestParam(value = "page", defaultValue = "1") int page, HttpSession session, Model model) {
+    String user = username(session);
+    if (user == null)
+      return "redirect:/account";
+    service.validateStatus(status);
+    service.validateSort(sort);
+    if (page < 1)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    model.addAttribute("review", service.getReview(user, reviewId));
+    model.addAttribute("status", status);
+    model.addAttribute("sort", sort);
+    model.addAttribute("query", service.normalizeQuery(query));
+    model.addAttribute("page", page);
+    model.addAttribute("adminSection", "reviews");
+    model.addAttribute("adminTitle", "후기 검수 상세");
+    model.addAttribute("adminStylesheet", "admin-reviews.css");
+    if (session.getAttribute("adminReviewCsrf") == null)
+      session.setAttribute("adminReviewCsrf", UUID.randomUUID().toString());
+    return "admin/ReviewDetail";
+  }
+
   @PostMapping("/{reviewId}")
   public String moderate(@PathVariable("reviewId") int reviewId, @RequestParam("approved") int approved,
       @RequestParam(value = "reason", defaultValue = "") String reason, @RequestParam("csrf") String csrf,
@@ -100,6 +126,7 @@ public class AdminReviewController {
     query = service.normalizeQuery(query);
     if (page < 1)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    boolean detailError = false;
     try {
       boolean changed = service.moderate(user, reviewId, approved, reason, version);
       redirect.addFlashAttribute("moderationMessage",
@@ -110,15 +137,17 @@ public class AdminReviewController {
           && ex.getStatus() != HttpStatus.NOT_FOUND)
         throw ex;
       preserveError(redirect, reviewId, reason, ex.getReason());
+      detailError = ex.getStatus() != HttpStatus.NOT_FOUND;
     } catch (DataAccessException ex) {
       preserveError(redirect, reviewId, reason, "저장하지 못했습니다. 잠시 후 다시 시도하세요.");
+      detailError = true;
     }
     redirect.addAttribute("page", page);
     redirect.addAttribute("status", status);
     redirect.addAttribute("sort", sort);
     if (!query.isEmpty())
       redirect.addAttribute("query", query);
-    return "redirect:/admin/reviews";
+    return detailError ? "redirect:/admin/reviews/" + reviewId : "redirect:/admin/reviews";
   }
 
   private void preserveError(RedirectAttributes redirect, int reviewId, String reason, String message) {

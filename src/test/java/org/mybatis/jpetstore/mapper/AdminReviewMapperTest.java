@@ -123,4 +123,17 @@ class AdminReviewMapperTest {
     assertThat(service.moderate("j2ee", 1, 0, "확인 후 변경", approvedVersion)).isTrue();
     assertThat(mapper.getVersion(1)).isEqualTo(approvedVersion + 1);
   }
+
+  @Test
+  void detailIncludesModerationAndRequiresAdmin() {
+    jdbc.update("insert into adminuser(userid) values ('j2ee')");
+    AdminReviewService service = new AdminReviewService(mapper,
+        new org.mybatis.jpetstore.service.AdminAccessService(accessMapper));
+    assertThat(service.getReview("j2ee", 1).getStatus()).isEqualTo("PENDING");
+    service.moderate("j2ee", 1, 1, null, 0L);
+    assertThat(service.getReview("j2ee", 1).getVersion()).isEqualTo(1L);
+    assertThat(service.getReview("j2ee", 1).getStatus()).isEqualTo("APPROVED");
+    assertThatThrownBy(() -> service.getReview("ACID", 1)).isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> service.getReview("j2ee", 999999)).isInstanceOf(ResponseStatusException.class);
+  }
 }

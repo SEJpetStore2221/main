@@ -30,7 +30,11 @@ public class AdminNavigationAdvice {
     this.service = service;
   }
 
-  @ModelAttribute("adminAccess")
+  @ModelAttribute
+  public void exposeAdminAccess(HttpServletRequest request) {
+    request.setAttribute("adminAccess", adminAccess(request));
+  }
+
   public boolean adminAccess(HttpServletRequest request) {
     if (Boolean.TRUE.equals(request.getAttribute("adminAccess")))
       return true;

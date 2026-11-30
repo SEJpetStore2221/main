@@ -49,6 +49,15 @@
   </choose>
   limit 20 offset #{offset}
  </select>
+ <select id="getReview" resultType="ModeratedReview">
+  select coalesce(m.version, 0) as version, r.reviewid, r.productid, p.name as productName, r.userid, r.star, r.content,
+   r.createdat, m.reviewed_at as reviewedAt, m.reviewed_by as reviewedBy,
+   m.rejection_reason as rejectionReason,
+   case when m.reviewid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
+  from review r join product p on p.productid=r.productid
+  left join review_moderation m on m.reviewid=r.reviewid
+  where r.reviewid=#{value}
+ </select>
  <select id="countFiltered" resultType="int">
   select count(*) from review r join product p on p.productid=r.productid
   left join review_moderation m on m.reviewid=r.reviewid
