@@ -1,0 +1,200 @@
+/*
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+package org.mybatis.jpetstore.service.chatbot;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mybatis.jpetstore.domain.Item;
+import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.ProductMatch;
+import org.mybatis.jpetstore.mapper.ItemMapper;
+import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
+
+@ExtendWith(MockitoExtension.class)
+class ChatbotServiceTest {
+
+  @Mock
+  private EmbeddingClient embeddingClient;
+
+  @Mock
+  private ProductEmbeddingMapper mapper;
+
+  @Mock
+  private ItemMapper itemMapper;
+
+  @InjectMocks
+  private ChatbotService service;
+
+  private static Product product(String id, String category, String name, String description) {
+    Product product = new Product();
+    product.setProductId(id);
+    product.setCategoryId(category);
+    product.setName(name);
+    product.setDescription(description);
+    return product;
+  }
+
+  private static ProductMatch match(String id, double similarity) {
+    ProductMatch match = new ProductMatch();
+    match.setProductId(id);
+    match.setSimilarity(similarity);
+    return match;
+  }
+
+  @Test
+  void blankQuestionDoesNotCallApi() {
+    ChatReply reply = service.answer("  ");
+
+    assertThat(reply.getStatus()).isEqualTo("ok");
+    verify(embeddingClient, never()).embed(any(), any());
+  }
+
+  @Test
+  void indexesProductsOnFirstQuestionAndFiltersLowSimilarity() {
+    Product bulldog = product("K9-BD-01", "DOGS", "Bulldog", "<image src=\"x.gif\">Friendly dog from England");
+    when(mapper.getAllProducts()).thenReturn(List.of(bulldog));
+    when(mapper.getEmbeddedContents()).thenReturn(List.of());
+    when(embeddingClient.modelName()).thenReturn("voyage-4-lite");
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.DOCUMENT)))
+        .thenReturn(List.of(new float[] { 0.5f, 0.25f }));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f, 0f }));
+    when(mapper.findNearestProducts(eq("[1.0,0.0]"), anyInt()))
+        .thenReturn(List.of(match("K9-BD-01", 0.8), match("FI-SW-01", 0.1)));
+
+    ChatReply reply = service.answer("순한 강아지 추천해줘");
+
+    verify(mapper).upsertEmbedding("K9-BD-01",
+        "Category: DOGS. Name: Bulldog. Korean name: 불독, 불도그. Description: Friendly dog from England", "voyage-4-lite",
+        "[0.5,0.25]");
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-BD-01");
+  }
+
+  @Test
+  void skipsIndexingWhenAlreadyIndexed() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-BD-01", "DOGS", "Bulldog", "dog")));
+    when(mapper.getEmbeddedContents()).thenReturn(List.of(Map.of("productId", "K9-BD-01", "content",
+        "Category: DOGS. Name: Bulldog. Korean name: 불독, 불도그. Description: dog")));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
+
+    ChatReply reply = service.answer("고양이");
+
+    verify(mapper, never()).upsertEmbedding(anyString(), anyString(), anyString(), anyString());
+    assertThat(reply.getProducts()).isEmpty();
+  }
+
+  @Test
+  void parsesVoyageResponseInIndexOrder() throws Exception {
+    String json = "{\"data\":[{\"embedding\":[0.3,0.4],\"index\":1},{\"embedding\":[0.1,0.2],\"index\":0}]}";
+
+    List<float[]> vectors = VoyageEmbeddingClient.parseEmbeddings(new ObjectMapper().readTree(json), 2);
+
+    assertThat(vectors.get(0)).containsExactly(0.1f, 0.2f);
+    assertThat(vectors.get(1)).containsExactly(0.3f, 0.4f);
+  }
+
+  @Test
+  void voyageClientUnavailableWithoutKey() {
+    assertThat(new VoyageEmbeddingClient("", "voyage-4-lite").isAvailable()).isFalse();
+  }
+
+  private static Item item(String itemId, String productId, String name, String attribute, String price) {
+    Product product = product(productId, "DOGS", name, "dog");
+    Item item = new Item();
+    item.setItemId(itemId);
+    item.setProduct(product);
+    item.setAttribute1(attribute);
+    item.setListPrice(new BigDecimal(price));
+    return item;
+  }
+
+  @Test
+  void priceQuestionOnProductPageUsesCurrentProductWithoutApi() {
+    when(itemMapper.getItemListByProduct("K9-BD-01"))
+        .thenReturn(List.of(item("EST-6", "K9-BD-01", "Bulldog", "Male Adult", "18.50"),
+            item("EST-7", "K9-BD-01", "Bulldog", "Female Puppy", "18.50")));
+    when(itemMapper.getInventoryQuantity("EST-6")).thenReturn(10);
+    when(itemMapper.getInventoryQuantity("EST-7")).thenReturn(0);
+
+    ChatReply reply = service.answerPriceAndStock("이거 얼마야?", "K9-BD-01");
+
+    verify(embeddingClient, never()).embed(any(), any());
+    assertThat(reply.getItems()).extracting(ItemOffer::getItemId).containsExactly("EST-6", "EST-7");
+    assertThat(reply.getItems().get(0).getProductName()).isEqualTo("Bulldog");
+    assertThat(reply.getItems().get(0).getDescription()).isEqualTo("Male Adult");
+    assertThat(reply.getItems().get(1).isInStock()).isFalse();
+    assertThat(reply.getReply()).contains("장바구니에 담을까요?");
+  }
+
+  @Test
+  void priceQuestionMatchesKoreanProductNameWithoutApi() {
+    when(mapper.getAllProducts()).thenReturn(
+        List.of(product("K9-PO-02", "DOGS", "Poodle", "dog"), product("K9-BD-01", "DOGS", "Bulldog", "dog")));
+    when(itemMapper.getItemListByProduct("K9-PO-02"))
+        .thenReturn(List.of(item("EST-8", "K9-PO-02", "Poodle", "Male Puppy", "18.50")));
+    when(itemMapper.getInventoryQuantity("EST-8")).thenReturn(0);
+
+    ChatReply reply = service.answerPriceAndStock("푸들 남은 수량 알려줘", null);
+
+    verify(embeddingClient, never()).embed(any(), any());
+    assertThat(reply.getItems()).extracting(ItemOffer::getItemId).containsExactly("EST-8");
+    assertThat(reply.getReply()).contains("품절");
+  }
+
+  @Test
+  void priceQuestionFallsBackToVectorSearch() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-PO-02", "DOGS", "Poodle", "dog")));
+    when(mapper.getEmbeddedContents()).thenReturn(List.of(
+        Map.of("productId", "K9-PO-02", "content", "Category: DOGS. Name: Poodle. Korean name: 푸들. Description: dog")));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
+    when(mapper.findNearestProducts(anyString(), anyInt())).thenReturn(List.of(match("K9-PO-02", 0.7)));
+    when(itemMapper.getItemListByProduct("K9-PO-02"))
+        .thenReturn(List.of(item("EST-8", "K9-PO-02", "Poodle", "Male Puppy", "18.50")));
+    when(itemMapper.getInventoryQuantity("EST-8")).thenReturn(3);
+
+    ChatReply reply = service.answerPriceAndStock("곱슬곱슬한 강아지 가격", null);
+
+    assertThat(reply.getItems()).extracting(ItemOffer::getQuantity).containsExactly(3);
+    assertThat(reply.getReply()).contains("장바구니에 담을까요?");
+  }
+
+  @Test
+  void findsMentionedProductsInKoreanAndEnglish() {
+    Map<String, String> names = Map.of("K9-RT-01", "Golden Retriever", "K9-RT-02", "Labrador Retriever", "K9-PO-02",
+        "Poodle");
+    assertThat(KoreanProductNames.findMentioned("리트리버 얼마야", names)).containsExactlyInAnyOrder("K9-RT-01", "K9-RT-02");
+    assertThat(KoreanProductNames.findMentioned("poodle price", names)).containsExactly("K9-PO-02");
+    assertThat(KoreanProductNames.findMentioned("고양이 가격", names)).isEmpty();
+  }
+
+}
