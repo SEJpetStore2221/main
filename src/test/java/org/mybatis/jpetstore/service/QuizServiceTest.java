@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -27,13 +28,18 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.mapper.QuizMapper;
+import org.mybatis.jpetstore.mapper.QuizResultMapper;
 
 @ExtendWith(MockitoExtension.class)
 class QuizServiceTest {
 
   @Mock
   private QuizMapper quizMapper;
+
+  @Mock
+  private QuizResultMapper quizResultMapper;
 
   @InjectMocks
   private QuizService quizService;
@@ -94,6 +100,18 @@ class QuizServiceTest {
       quizList.add(quiz);
     }
     return quizList;
+  }
+
+  @Test
+  void saveQuizResultsInsertsEveryResult() {
+    List<Quiz> quizList = quizList("FI-FW-02", 2);
+    QuizResult first = new QuizResult(1000, quizList.get(0), List.of());
+    QuizResult second = new QuizResult(1000, quizList.get(1), List.of(3));
+
+    quizService.saveQuizResults(List.of(first, second));
+
+    verify(quizResultMapper).insertQuizResult(first);
+    verify(quizResultMapper).insertQuizResult(second);
   }
 
 }

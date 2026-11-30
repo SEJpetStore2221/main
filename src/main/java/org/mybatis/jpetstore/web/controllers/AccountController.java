@@ -25,6 +25,7 @@ import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.service.AccountService;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -60,6 +61,9 @@ public class AccountController {
   /** The catalog service. */
   @Autowired
   private CatalogService catalogService;
+  /** The quiz service (purchased animals and their quiz results). */
+  @Autowired
+  private QuizService quizService;
 
   /**
    * Signon form.
@@ -158,6 +162,8 @@ public class AccountController {
     AccountSession accountSession = (AccountSession) session.getAttribute("accountBean");
     if (accountSession != null) {
       model.addAttribute("account", accountSession.getAccount());
+      model.addAttribute("purchasedAnimals",
+          quizService.getPurchasedAnimalList(accountSession.getAccount().getUsername()));
     }
     model.addAttribute("languages", LANGUAGE_LIST);
     model.addAttribute("categories", CATEGORY_LIST);
