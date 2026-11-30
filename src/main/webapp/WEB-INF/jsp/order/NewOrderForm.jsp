@@ -23,7 +23,7 @@
     <c:set var="quizResult" value="${sessionScope.quizSession}" />
     <c:if test="${quizResult != null and quizResult.passed and fn:length(quizResult.questions) > 0}">
         <p class="QuizResult" style="max-width: 540px; margin: 0 auto 2ex; padding: 1.2ex 2ex; border: 1px solid #54c07a; background: #eef8f1; color: #005e21; font-weight: bold;">
-            구매 전 퀴즈 통과! ${fn:length(quizResult.questions)}문제 중 <span class="QuizFirstTry">${quizResult.firstTryCount}</span>문제를 한 번에 맞혔어요.
+            구매 전 퀴즈 통과! ${fn:length(quizResult.questions)}문제 중 <span class="QuizFirstTry">${quizResult.firstTryCount}</span>문제를 맞혔어요.
         </p>
     </c:if>
     <form method="post" action="${pageContext.request.contextPath}/order/new">
