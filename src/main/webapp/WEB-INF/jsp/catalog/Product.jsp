@@ -15,6 +15,7 @@
        limitations under the License.
 
 --%>
+<%@ page pageEncoding="UTF-8"%>
 <%@ include file="../common/IncludeTop.jsp"%>
 
 <div id="BackLink"><a href="${pageContext.request.contextPath}/catalog/viewCategory?categoryId=${product.categoryId}">Return to ${product.categoryId}</a></div>
@@ -45,6 +46,59 @@
             </td>
         </tr>
     </table>
+
+    <h3>리뷰</h3>
+    <c:if test="${averageStar != null}">
+        <p>평균 별점: <fmt:formatNumber value="${averageStar}" pattern="0.0" /> / 5</p>
+    </c:if>
+
+    <c:choose>
+        <c:when test="${empty reviewList}">
+            <p>아직 리뷰가 없습니다.</p>
+        </c:when>
+        <c:otherwise>
+            <table>
+                <tr><th>작성자</th><th>별점</th><th>내용</th><th>작성일</th><th>&nbsp;</th></tr>
+                <c:forEach var="review" items="${reviewList}">
+                    <tr>
+                        <td>${review.userId}</td>
+                        <td><c:forEach begin="1" end="${review.star}">★</c:forEach></td>
+                        <td><c:out value="${review.content}" /></td>
+                        <td>${review.createdAt.toLocalDate()}</td>
+                        <td>
+                            <c:if test="${sessionScope.accountBean.authenticated
+                                         and sessionScope.accountBean.account.username == review.userId}">
+                                <form method="post" action="${pageContext.request.contextPath}/review/delete">
+                                    <input type="hidden" name="reviewId" value="${review.reviewId}" />
+                                    <input type="hidden" name="productId" value="${product.productId}" />
+                                    <button type="submit">삭제</button>
+                                </form>
+                            </c:if>
+                        </td>
+                    </tr>
+                </c:forEach>
+            </table>
+        </c:otherwise>
+    </c:choose>
+
+    <c:if test="${sessionScope.accountBean.authenticated}">
+        <h3>리뷰 쓰기</h3>
+        <form method="post" action="${pageContext.request.contextPath}/review/add">
+            <input type="hidden" name="productId" value="${product.productId}" />
+            별점:
+            <select name="star">
+                <option value="5">★★★★★</option>
+                <option value="4">★★★★</option>
+                <option value="3">★★★</option>
+                <option value="2">★★</option>
+                <option value="1">★</option>
+            </select>
+            <br />
+            <textarea name="content" rows="3" cols="60" maxlength="255" required></textarea>
+            <br />
+            <button type="submit">리뷰 등록</button>
+        </form>
+    </c:if>
 
 </div>
 
