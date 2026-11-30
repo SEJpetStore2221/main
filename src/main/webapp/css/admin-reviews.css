@@ -77,3 +77,10 @@
 .AdminReviewInfo dd { margin: 0; overflow-wrap: anywhere; }
 .AdminReviewBody { margin: 1.5em 0; padding: 1em; border: 1px solid #ccc; }
 .AdminReviewDetail .AdminActions { margin-top: 1em; }
+
+.AdminQuizChoices { padding-left: 2em; line-height: 1.8; }
+.AdminQuizChoices .correct { color: #005e21; font-weight: bold; }
+.AdminQuizSource { border-bottom: 1px solid #ccc; }
+.AdminQuizSource h4 { margin-bottom: .3em; }
+.AdminQuizSource p { padding: .5em 0; }
+.AdminQuizQuestion { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
