@@ -14,7 +14,7 @@
 --    limitations under the License.
 --
 
--- AI 챗봇용 스키마 (pgvector)
+-- AI 챗봇용 스키마 (pgvector). 01~04 다음에 실행되도록 05 번.
 -- 임베딩 모델: Voyage AI voyage-4-lite, 1024차원 (VoyageEmbeddingClient.DIMENSION 과 맞춰야 함)
 -- 기존 DB 볼륨에는 자동 적용되지 않음 → docker compose down -v 후 다시 up
 
@@ -32,20 +32,4 @@ create table product_embedding (
         references product (productid) on delete cascade
 );
 
--- [구매자 후기 질문 기능] 후기 원문 + 임베딩. 후기 작성/검색 기능 구현 시 사용 (현재는 테이블만 준비)
-create table product_review (
-    reviewid serial not null,
-    productid varchar(10) not null,
-    userid varchar(80) not null,
-    rating int not null check (rating between 1 and 5),
-    content text not null,
-    embedding vector(1024) null,
-    created_at timestamp not null default now(),
-    constraint pk_product_review primary key (reviewid),
-    constraint fk_product_review_1 foreign key (productid)
-        references product (productid) on delete cascade,
-    constraint fk_product_review_2 foreign key (userid)
-        references account (userid)
-);
-
-create index product_review_product on product_review (productid);
+-- 구매자 후기 질문 기능은 팀원 리뷰 기능의 review 테이블(01-jpetstore-schema.sql)을 그대로 쓴다.

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
  * <p>
  * TODO 구현 아이디어:
  * <ul>
- * <li>후기 저장 시 내용을 {@link EmbeddingClient} 로 임베딩해 product_review.embedding 에 저장 (03-chatbot-schema.sql)</li>
+ * <li>팀원 리뷰 기능의 review 테이블(ReviewService/ReviewMapper)에서 상품 후기를 읽어 답변에 사용</li>
  * <li>질문(+선택한 상품 ID)을 임베딩 → 비슷한 후기 top-k 검색 → 후기 근거와 함께 답변</li>
  * </ul>
  */

@@ -40,7 +40,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class VoyageEmbeddingClient implements EmbeddingClient {
 
-  /** DB 컬럼 vector(1024) 와 같아야 한다 (03-chatbot-schema.sql). */
+  /** DB 컬럼 vector(1024) 와 같아야 한다 (05-chatbot-schema.sql). */
   public static final int DIMENSION = 1024;
 
   private static final String ENDPOINT = "https://api.voyageai.com/v1/embeddings";

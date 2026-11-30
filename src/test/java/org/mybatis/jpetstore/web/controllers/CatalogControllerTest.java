@@ -28,7 +28,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Category;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -41,6 +43,9 @@ class CatalogControllerTest {
   /** The catalog service. */
   @Mock
   private CatalogService catalogService;
+
+  @Mock
+  private ReviewService reviewService;
 
   /** The catalog controller. */
   @InjectMocks
@@ -121,14 +126,19 @@ class CatalogControllerTest {
     Product product = new Product();
     product.setProductId("FI-SW-01");
     List<Item> items = List.of();
+    List<Review> reviews = List.of(new Review());
     when(catalogService.getProduct("FI-SW-01")).thenReturn(product);
     when(catalogService.getItemListByProduct("FI-SW-01")).thenReturn(items);
+    when(reviewService.getReviewListByProduct("FI-SW-01")).thenReturn(reviews);
+    when(reviewService.getAverageStarByProduct("FI-SW-01")).thenReturn(4.0);
 
     String view = catalogController.viewProduct("FI-SW-01", model);
 
     assertThat(view).isEqualTo("catalog/Product");
     assertThat(model.asMap().get("product")).isSameAs(product);
     assertThat(model.asMap().get("itemList")).isSameAs(items);
+    assertThat(model.asMap().get("reviewList")).isSameAs(reviews);
+    assertThat(model.asMap().get("averageStar")).isEqualTo(4.0);
   }
 
   /**

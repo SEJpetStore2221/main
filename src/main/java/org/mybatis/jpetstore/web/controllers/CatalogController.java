@@ -20,7 +20,9 @@ import java.util.List;
 import org.mybatis.jpetstore.domain.Category;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -41,6 +43,9 @@ public class CatalogController {
   /** The catalog service. */
   @Autowired
   private CatalogService catalogService;
+
+  @Autowired
+  private ReviewService reviewService;
 
   /**
    * View main.
@@ -88,8 +93,12 @@ public class CatalogController {
     if (productId != null) {
       List<Item> itemList = catalogService.getItemListByProduct(productId);
       Product product = catalogService.getProduct(productId);
+      List<Review> reviewList = reviewService.getReviewListByProduct(productId);
+      Double averageStar = reviewService.getAverageStarByProduct(productId);
       model.addAttribute("itemList", itemList);
       model.addAttribute("product", product);
+      model.addAttribute("reviewList", reviewList);
+      model.addAttribute("averageStar", averageStar);
     }
     return "catalog/Product";
   }

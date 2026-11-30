@@ -166,3 +166,36 @@ CREATE TABLE sequence
     nextid             int          not null,
     constraint pk_sequence primary key (name)
 );
+
+-- Pre-purchase quiz (10 questions per product, answer = 1~4)
+create table quiz (
+    quizid int not null,
+    productid varchar(10) not null,
+    question varchar(255) not null,
+    choice1 varchar(255) not null,
+    choice2 varchar(255) not null,
+    choice3 varchar(255) not null,
+    choice4 varchar(255) not null,
+    answer int not null,
+    explanation varchar(500) not null,
+    constraint pk_quiz primary key (quizid),
+        constraint fk_quiz_1 foreign key (productid)
+        references product (productid)
+);
+
+create index quizProd on quiz (productid);
+
+create table review (
+    reviewid serial,
+    productid varchar(10) not null,
+    userid varchar(80) not null,
+    star int not null,
+    content varchar(255) not null,
+    createdat timestamp default now(),
+    constraint pk_review primary key (reviewid),
+    constraint fk_review_1 foreign key (productid) references product (productid),
+    constraint fk_review_2 foreign key (userid) references account (userid),
+    constraint ck_review_star check (star between 1 and 5)
+);
+
+create index reviewProd on review (productid);
