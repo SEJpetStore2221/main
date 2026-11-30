@@ -1,0 +1,79 @@
+/**
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+/* Admin review moderation: shared catalog palette and table layout. */
+#Catalog.AdminReviews { padding: 2ex; text-align: left; }
+.AdminHeading { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.AdminHeading h2 { margin: 1ex 0; }
+.AdminTabs { display: flex; gap: .5em; margin: 1em 0; border-bottom: 2px solid #005e21; }
+.AdminTabs a { padding: .6em 1em; background: #ececec; }
+.AdminTabs a.selected { background: #005e21; color: #fff; font-weight: bold; }
+.AdminTableWrap { overflow-x: auto; }
+#Catalog .AdminTable { width: 100%; border-collapse: collapse; }
+.AdminTable caption { text-align: left; padding: .5em 0; color: #666; }
+.AdminTable th, .AdminTable td { padding: .7em; border-bottom: 1px solid #ccc; }
+.AdminTable td { background: #fff; }
+.AdminTable tbody tr:nth-child(even) td { background: #f5f5f5; }
+.AdminTable th { white-space: nowrap; }
+.AdminDetailCell { min-width: 16em; width: 40%; }
+.AdminDetailCell summary { color: #039; cursor: pointer; }
+.AdminReviewContent { padding: 1em 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.AdminReviewMeta { padding: 0 0 1em; color: #666; font-size: .9em; }
+.AdminReviewForm label { display: block; margin-bottom: .4em; }
+.AdminReviewForm textarea { box-sizing: border-box; width: 100%; padding: .5em; border: 1px solid #aaa; font: inherit; resize: vertical; }
+.AdminActions { display: flex; gap: .5em; margin-top: .6em; }
+.AdminActions button { border: 1px solid #005e21; padding: .4em 1em; font: inherit; cursor: pointer; }
+.AdminApprove { color: #fff; background: #005e21; }
+.AdminApprove:hover { background: #54c07a; color: #000; }
+.AdminReject { background: #fff; color: #333; }
+.AdminReject:hover { background: #e2e2e2; }
+.AdminStatus { font-weight: bold; white-space: nowrap; }
+.AdminStatus.APPROVED { color: #005e21; }
+.AdminStatus.REJECTED { color: #963b32; }
+.AdminStatus.PENDING { color: #666; }
+.AdminEmpty { text-align: center; padding: 2em !important; }
+.AdminPagination { display: flex; justify-content: center; gap: 1em; padding: 1.5em 0; }
+.AdminReviews a:focus-visible, .AdminReviews button:focus-visible, .AdminReviews summary:focus-visible { outline: 2px solid #005e21; outline-offset: 3px; }
+
+.AdminSort { text-align: right; margin-bottom: 1em; }
+.AdminSort select { font: inherit; padding: .3em; margin: 0 .5em; }
+
+#Catalog .AdminTable { table-layout: fixed; min-width: 900px; }
+.AdminTable th, .AdminTable td { box-sizing: border-box; overflow-wrap: anywhere; }
+.AdminTable th, .AdminTable td:nth-child(1), .AdminTable td:nth-child(4), .AdminTable td:nth-child(5), .AdminTable td:nth-child(6) { white-space: nowrap; }
+.AdminDetailCell { min-width: 0; width: auto; }
+.AdminDetailCell details { width: 100%; min-width: 0; }
+.AdminDetailCell summary { white-space: normal; }
+.AdminReviewForm textarea { max-width: 100%; }
+
+
+.AdminNotice { margin: 1em 0; border: 1px solid #005e21; background: #eef7f0; color: #005e21; }
+.AdminActions button:disabled { cursor: default; background: #e2e2e2; border-color: #aaa; color: #777; }
+.AdminSort { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.AdminSort input[type="text"], #review-query { font: inherit; padding: .4em; max-width: 100%; }
+
+.AdminError { border: 1px solid #963b32; background: #fff4f2; padding: 1em; margin: 1em 0; }
+.AdminError p { padding: .5em 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.AdminInlineError { padding: .5em 0; color: #963b32; }
+
+#Catalog .AdminTable { min-width: 0; }
+.AdminTable th, .AdminTable td { white-space: normal; overflow-wrap: anywhere; }
+#Catalog a.AdminReviewLink.Button { display: inline-block; padding: .5em 1em; font-size: inherit; white-space: nowrap; }
+.AdminReviewDetail { max-width: 850px; margin: auto; }
+.AdminReviewInfo { display: grid; grid-template-columns: 8em minmax(0,1fr); gap: .7em 1em; padding: 1em; background: #ececec; }
+.AdminReviewInfo dt { font-weight: bold; }
+.AdminReviewInfo dd { margin: 0; overflow-wrap: anywhere; }
+.AdminReviewBody { margin: 1.5em 0; padding: 1em; border: 1px solid #ccc; }
+.AdminReviewDetail .AdminActions { margin-top: 1em; }

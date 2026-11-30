@@ -1,0 +1,30 @@
+/**
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+/* Shared admin shell: storefront palette, separate navigation and content. */
+.AdminHeader { display: flex; align-items: center; gap: 1em; background: #000; padding: .5em 1em; }
+.AdminHeader img { width: 160px; height: auto; display: block; }
+.AdminHeader strong { color: #eaac00; }
+.AdminHeaderActions { margin-left: auto; display: flex; gap: 1em; flex-wrap: wrap; }
+.AdminHeaderActions a, .AdminHeaderActions a:visited { color: #eaac00; }
+.AdminNavigation { display: flex; background: #e2e2e2; border-bottom: 2px solid #005e21; width: 99%; }
+.AdminNavigation a { padding: .8em 1.2em; }
+.AdminNavigation a.selected { background: #005e21; color: #fff; font-weight: bold; }
+.AdminLayout #Content { clear: both; }
+@media (max-width: 700px) {
+  body.AdminLayout { margin: 0 1em; }
+  .AdminHeader { flex-wrap: wrap; }
+  .AdminHeaderActions { gap: .6em; }
+}
