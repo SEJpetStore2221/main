@@ -174,6 +174,21 @@ public class QuizController {
       return count;
     }
 
+    /**
+     * Number of questions answered correctly on the first try (solved without any wrong choice).
+     *
+     * @return the first-try count
+     */
+    public int getFirstTryCount() {
+      int count = 0;
+      for (QuizQuestion question : questions) {
+        if (question.isSolved() && question.getWrongCount() == 0) {
+          count++;
+        }
+      }
+      return count;
+    }
+
     public boolean isPassed() {
       return getSolvedCount() == questions.size();
     }

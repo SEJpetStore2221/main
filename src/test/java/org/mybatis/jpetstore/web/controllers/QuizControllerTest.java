@@ -168,6 +168,22 @@ class QuizControllerTest {
   }
 
   @Test
+  void firstTryCountOnlyCountsQuestionsSolvedWithoutWrongChoice() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    quizController.answer(0, 2, session); // right first time
+    quizController.answer(1, 1, session); // wrong, then right
+    quizController.answer(1, 2, session);
+    assertThat(quizSession().getFirstTryCount()).isEqualTo(1);
+
+    quizController.answer(2, 2, session); // right first time
+    assertThat(quizSession().getFirstTryCount()).isEqualTo(2);
+    assertThat(quizSession().getSolvedCount()).isEqualTo(3);
+  }
+
+  @Test
   void passedQuizNoLongerCountsWhenCartAnimalsChange() {
     Cart cart = cartWith("FI-FW-02");
     session.setAttribute("cart", cart);
