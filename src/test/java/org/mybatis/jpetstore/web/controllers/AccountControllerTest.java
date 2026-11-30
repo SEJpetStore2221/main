@@ -31,8 +31,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Account;
+import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.service.AccountService;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -48,6 +50,9 @@ class AccountControllerTest {
   /** The catalog service. */
   @Mock
   private CatalogService catalogService;
+  /** The quiz service. */
+  @Mock
+  private QuizService quizService;
 
   /** The account controller. */
   @InjectMocks
@@ -184,11 +189,14 @@ class AccountControllerTest {
     account.setUsername("j2ee");
     AccountController.AccountSession accountSession = new AccountController.AccountSession(account, List.of(), true);
     when(session.getAttribute("accountBean")).thenReturn(accountSession);
+    List<PurchasedAnimal> purchasedAnimals = List.of(new PurchasedAnimal());
+    when(quizService.getPurchasedAnimalList("j2ee")).thenReturn(purchasedAnimals);
 
     String view = accountController.editAccountForm(session, model);
 
     assertThat(view).isEqualTo("account/EditAccountForm");
     assertThat(model.asMap().get("account")).isSameAs(account);
+    assertThat(model.asMap().get("purchasedAnimals")).isSameAs(purchasedAnimals);
     assertThat(model.asMap()).containsKey("languages");
     assertThat(model.asMap()).containsKey("categories");
   }
