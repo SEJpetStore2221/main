@@ -15,11 +15,9 @@
  */
 package org.mybatis.jpetstore.service;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.List;
 
 import org.mybatis.jpetstore.domain.Quiz;
@@ -32,8 +30,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class QuizService {
 
-  /** Number of questions a buyer has to answer before checkout. */
-  public static final int QUESTIONS_PER_QUIZ = 3;
+  /** Number of questions asked about each animal (product) in the cart. */
+  public static final int QUESTIONS_PER_ANIMAL = 3;
 
   private final QuizMapper quizMapper;
 
@@ -46,8 +44,8 @@ public class QuizService {
   }
 
   /**
-   * Picks up to {@link #QUESTIONS_PER_QUIZ} random questions for the given products. When the cart has several animals,
-   * the questions are spread over them in turn so that every animal gets asked about.
+   * Picks {@link #QUESTIONS_PER_ANIMAL} random questions for each product in the cart, grouped by product in the given
+   * order. A product with fewer questions gives all it has; a product without questions is skipped.
    *
    * @param productIds
    *          the product ids in the cart
@@ -55,26 +53,11 @@ public class QuizService {
    * @return the questions (empty if none of the products has a quiz)
    */
   public List<Quiz> createQuiz(Collection<String> productIds) {
-    List<Deque<Quiz>> pools = new ArrayList<>();
+    List<Quiz> picked = new ArrayList<>();
     for (String productId : productIds) {
       List<Quiz> quizList = new ArrayList<>(quizMapper.getQuizListByProduct(productId));
-      if (!quizList.isEmpty()) {
-        Collections.shuffle(quizList);
-        pools.add(new ArrayDeque<>(quizList));
-      }
-    }
-    Collections.shuffle(pools);
-
-    List<Quiz> picked = new ArrayList<>();
-    boolean added = true;
-    while (picked.size() < QUESTIONS_PER_QUIZ && added) {
-      added = false;
-      for (Deque<Quiz> pool : pools) {
-        if (picked.size() < QUESTIONS_PER_QUIZ && !pool.isEmpty()) {
-          picked.add(pool.poll());
-          added = true;
-        }
-      }
+      Collections.shuffle(quizList);
+      picked.addAll(quizList.subList(0, Math.min(QUESTIONS_PER_ANIMAL, quizList.size())));
     }
     return picked;
   }
