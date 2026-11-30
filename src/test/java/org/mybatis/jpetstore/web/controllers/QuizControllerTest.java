@@ -30,10 +30,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
+import org.mybatis.jpetstore.domain.QuizResult.ChoiceResult;
 import org.mybatis.jpetstore.service.QuizService;
 import org.mybatis.jpetstore.web.controllers.QuizController.ChoiceState;
 import org.mybatis.jpetstore.web.controllers.QuizController.QuizQuestion;
@@ -243,6 +246,80 @@ class QuizControllerTest {
       quizList.add(quiz);
     }
     return quizList;
+  }
+
+  @Test
+  void quizResultsToSaveKeepWrongChoicesInOrder() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 2));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+    quizController.answer(0, 4, session);
+    quizController.answer(0, 1, session);
+    quizController.answer(0, 2, session);
+    quizController.answer(1, 2, session);
+
+    List<QuizResult> results = quizSession().toQuizResults(1000);
+
+    assertThat(results).extracting(QuizResult::getQuizId).containsExactly(1, 2);
+    assertThat(results).extracting(QuizResult::getWrongChoices).containsExactly("4,1", "");
+    assertThat(results).extracting(QuizResult::getWrongCount).containsExactly(2, 0);
+    assertThat(results).allMatch(result -> result.getOrderId() == 1000);
+  }
+
+  @Test
+  void quizResultWithoutSignOnRedirectsToAccount() {
+    Model model = new ExtendedModelMap();
+
+    assertThat(quizController.viewQuizResult(1000, "FI-FW-02", session, model)).isEqualTo("redirect:/account");
+  }
+
+  @Test
+  void quizResultOfOwnOrderIsShown() {
+    signOn("j2ee");
+    QuizResult firstTry = savedResult(1, "");
+    QuizResult retried = savedResult(2, "1,3");
+    when(quizService.getQuizResultList("j2ee", 1000, "FI-FW-02")).thenReturn(List.of(firstTry, retried));
+    Model model = new ExtendedModelMap();
+
+    String view = quizController.viewQuizResult(1000, "FI-FW-02", session, model);
+
+    assertThat(view).isEqualTo("quiz/QuizResult");
+    assertThat(model.asMap()).containsEntry("productName", "Goldfish").containsEntry("firstTryCount", 1)
+        .containsEntry("orderId", 1000);
+    assertThat(retried.getChoiceResults()).extracting(ChoiceResult::getStatus).containsExactly("WRONG", "CORRECT",
+        "WRONG", "NONE");
+  }
+
+  @Test
+  void quizResultNotFoundShowsError() {
+    signOn("j2ee");
+    when(quizService.getQuizResultList("j2ee", 1000, "FI-FW-02")).thenReturn(List.of());
+    Model model = new ExtendedModelMap();
+
+    assertThat(quizController.viewQuizResult(1000, "FI-FW-02", session, model)).isEqualTo("common/Error");
+    assertThat(model.asMap()).containsKey("message");
+  }
+
+  private void signOn(String username) {
+    Account account = new Account();
+    account.setUsername(username);
+    session.setAttribute("accountBean", new AccountController.AccountSession(account, List.of(), true));
+  }
+
+  private static QuizResult savedResult(int quizId, String wrongChoices) {
+    QuizResult result = new QuizResult();
+    result.setOrderId(1000);
+    result.setQuizId(quizId);
+    result.setProductId("FI-FW-02");
+    result.setProductName("Goldfish");
+    result.setWrongChoices(wrongChoices);
+    result.setWrongCount(wrongChoices.isEmpty() ? 0 : wrongChoices.split(",").length);
+    result.setChoice1("a");
+    result.setChoice2("b");
+    result.setChoice3("c");
+    result.setChoice4("d");
+    result.setAnswer(2);
+    return result;
   }
 
 }

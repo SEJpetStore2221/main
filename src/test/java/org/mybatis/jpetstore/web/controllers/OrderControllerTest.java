@@ -17,6 +17,7 @@ package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -28,11 +29,18 @@ import javax.servlet.http.HttpSession;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Cart;
+import org.mybatis.jpetstore.domain.Item;
+import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.service.OrderService;
+import org.mybatis.jpetstore.service.QuizService;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -45,6 +53,10 @@ class OrderControllerTest {
   /** The order service. */
   @Mock
   private OrderService orderService;
+
+  /** The quiz service. */
+  @Mock
+  private QuizService quizService;
 
   /** The order controller. */
   @InjectMocks
@@ -305,4 +317,56 @@ class OrderControllerTest {
     assertThat(view).isEqualTo("common/Error");
     assertThat(model.asMap()).containsEntry("message", "You may only view your own orders.");
   }
+
+  /**
+   * Confirming an order saves the passed quiz results with the new order id.
+   */
+  @Test
+  void confirmOrderSavesQuizResultsWithOrderId() {
+    MockHttpSession session = new MockHttpSession();
+    Product product = new Product();
+    product.setProductId("K9-BD-01");
+    Item item = new Item();
+    item.setItemId("EST-6");
+    item.setProduct(product);
+    Cart cart = new Cart();
+    cart.addItem(item, true);
+    session.setAttribute("cart", cart);
+
+    QuizController.QuizSession quizSession = new QuizController.QuizSession(List.of("K9-BD-01"),
+        List.of(quiz(41), quiz(45)));
+    quizSession.getQuestions().get(0).choose(1); // wrong first
+    quizSession.getQuestions().get(0).choose(2);
+    quizSession.getQuestions().get(1).choose(2);
+    session.setAttribute(QuizController.QUIZ_SESSION, quizSession);
+    session.setAttribute("order", new org.mybatis.jpetstore.domain.Order());
+    doAnswer(invocation -> {
+      ((org.mybatis.jpetstore.domain.Order) invocation.getArgument(0)).setOrderId(1000);
+      return null;
+    }).when(orderService).insertOrder(any(org.mybatis.jpetstore.domain.Order.class));
+
+    String view = orderController.newOrder(new org.mybatis.jpetstore.domain.Order(), false, true, session,
+        new ExtendedModelMap());
+
+    assertThat(view).isEqualTo("order/ViewOrder");
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<QuizResult>> captor = ArgumentCaptor.forClass(List.class);
+    verify(quizService).saveQuizResults(captor.capture());
+    assertThat(captor.getValue()).extracting(QuizResult::getOrderId).containsExactly(1000, 1000);
+    assertThat(captor.getValue()).extracting(QuizResult::getWrongChoices).containsExactly("1", "");
+    assertThat(session.getAttribute(QuizController.QUIZ_SESSION)).isNull();
+  }
+
+  private static Quiz quiz(int quizId) {
+    Quiz quiz = new Quiz();
+    quiz.setQuizId(quizId);
+    quiz.setProductId("K9-BD-01");
+    quiz.setChoice1("a");
+    quiz.setChoice2("b");
+    quiz.setChoice3("c");
+    quiz.setChoice4("d");
+    quiz.setAnswer(2);
+    return quiz;
+  }
+
 }

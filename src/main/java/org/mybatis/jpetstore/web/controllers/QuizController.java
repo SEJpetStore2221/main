@@ -29,6 +29,7 @@ import javax.servlet.http.HttpSession;
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.CartItem;
 import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -52,6 +53,8 @@ public class QuizController {
   public static final String QUIZ_SESSION = "quizSession";
 
   private static final String QUIZ_VIEW = "quiz/Quiz";
+  private static final String QUIZ_RESULT_VIEW = "quiz/QuizResult";
+  private static final String ERROR_VIEW = "common/Error";
 
   @Autowired
   private QuizService quizService;
@@ -106,6 +109,47 @@ public class QuizController {
   }
 
   /**
+   * Shows how the signed-in user answered the quiz for one animal of one of their orders.
+   *
+   * @param orderId
+   *          the order id
+   * @param productId
+   *          the animal (product) id
+   * @param session
+   *          the session
+   * @param model
+   *          the model
+   *
+   * @return the string
+   */
+  @GetMapping("/result")
+  public String viewQuizResult(@RequestParam("orderId") int orderId, @RequestParam("productId") String productId,
+      HttpSession session, Model model) {
+    AccountController.AccountSession accountSession = (AccountController.AccountSession) session
+        .getAttribute("accountBean");
+    if (accountSession == null || !accountSession.isAuthenticated()) {
+      return "redirect:/account";
+    }
+    List<QuizResult> results = quizService.getQuizResultList(accountSession.getAccount().getUsername(), orderId,
+        productId);
+    if (results.isEmpty()) {
+      model.addAttribute("message", "퀴즈 결과를 찾을 수 없습니다.");
+      return ERROR_VIEW;
+    }
+    int firstTryCount = 0;
+    for (QuizResult result : results) {
+      if (result.isFirstTry()) {
+        firstTryCount++;
+      }
+    }
+    model.addAttribute("quizResults", results);
+    model.addAttribute("orderId", orderId);
+    model.addAttribute("productName", results.get(0).getProductName());
+    model.addAttribute("firstTryCount", firstTryCount);
+    return QUIZ_RESULT_VIEW;
+  }
+
+  /**
    * Whether the buyer has answered every question for the animals currently in the cart.
    *
    * @param session
@@ -114,12 +158,24 @@ public class QuizController {
    * @return true if checkout is allowed
    */
   public static boolean isPassed(HttpSession session) {
+    return getPassedQuizSession(session) != null;
+  }
+
+  /**
+   * The quiz for the animals currently in the cart, if every question has been answered.
+   *
+   * @param session
+   *          the session
+   *
+   * @return the passed quiz, or null
+   */
+  public static QuizSession getPassedQuizSession(HttpSession session) {
     Cart cart = (Cart) session.getAttribute("cart");
     if (cart == null) {
-      return false;
+      return null;
     }
     QuizSession quizSession = getCurrentQuizSession(session, cart);
-    return quizSession != null && quizSession.isPassed();
+    return quizSession != null && quizSession.isPassed() ? quizSession : null;
   }
 
   private static QuizSession getCurrentQuizSession(HttpSession session, Cart cart) {
@@ -191,6 +247,24 @@ public class QuizController {
 
     public boolean isPassed() {
       return getSolvedCount() == questions.size();
+    }
+
+    /**
+     * The answers to save with the order.
+     *
+     * @param orderId
+     *          the new order id
+     *
+     * @return one result per solved question
+     */
+    public List<QuizResult> toQuizResults(int orderId) {
+      List<QuizResult> results = new ArrayList<>();
+      for (QuizQuestion question : questions) {
+        if (question.isSolved()) {
+          results.add(new QuizResult(orderId, question.quiz, question.wrongChoices));
+        }
+      }
+      return results;
     }
   }
 
