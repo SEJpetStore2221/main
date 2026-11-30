@@ -24,31 +24,43 @@
    <when test='_parameter != null and status == "APPROVED"'>where m.is_approved = 1</when>
    <when test='_parameter != null and status == "REJECTED"'>where m.is_approved = 0</when>
   </choose>
+  <if test='query != null and query != ""'>
+   and (strpos(lower(p.name), lower(#{query})) > 0
+     or strpos(lower(r.userid), lower(#{query})) > 0
+     or strpos(lower(r.content), lower(#{query})) > 0)
+  </if>
  </sql>
- <select id="countAdmin" resultType="int">select count(*) from adminuser where userid=#{value}</select>
- <select id="list" resultType="ModeratedReview">
-  select r.reviewid, r.productid, p.name as productName, r.userid, r.star, r.content,
+ <select id="listFiltered" resultType="ModeratedReview">
+  select coalesce(m.version, 0) as version, r.reviewid, r.productid, p.name as productName, r.userid, r.star, r.content,
    r.createdat, m.reviewed_at as reviewedAt, m.reviewed_by as reviewedBy,
    m.rejection_reason as rejectionReason,
    case when m.reviewid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
   from review r join product p on p.productid=r.productid
   left join review_moderation m on m.reviewid=r.reviewid
   <include refid="filter"/>
-  order by r.createdat desc, r.reviewid desc limit 20 offset #{offset}
- </select>
- <select id="count" resultType="int">
-  select count(*) from review r left join review_moderation m on m.reviewid=r.reviewid
+  order by
   <choose>
-   <when test='_parameter == "PENDING"'>where m.reviewid is null</when>
-   <when test='_parameter == "APPROVED"'>where m.is_approved=1</when>
-   <when test='_parameter == "REJECTED"'>where m.is_approved=0</when>
+   <when test='sort == "ID_ASC"'>r.reviewid asc</when>
+   <when test='sort == "DATE_DESC"'>r.createdat desc nulls last, r.reviewid desc</when>
+   <when test='sort == "DATE_ASC"'>r.createdat asc nulls last, r.reviewid asc</when>
+   <when test='sort == "STAR_DESC"'>r.star desc, r.reviewid desc</when>
+   <when test='sort == "STAR_ASC"'>r.star asc, r.reviewid desc</when>
+   <otherwise>r.reviewid desc</otherwise>
   </choose>
+  limit 20 offset #{offset}
  </select>
+ <select id="countFiltered" resultType="int">
+  select count(*) from review r join product p on p.productid=r.productid
+  left join review_moderation m on m.reviewid=r.reviewid
+  <include refid="filter"/>
+ </select>
+ <select id="getVersion" resultType="long">select version from review_moderation where reviewid=#{value}</select>
+ <select id="getApproval" resultType="int">select is_approved from review_moderation where reviewid=#{value}</select>
  <select id="lockReview" resultType="int">select reviewid from review where reviewid=#{value} for update</select>
  <insert id="save">
   insert into review_moderation(reviewid,is_approved,reviewed_by,rejection_reason)
   values(#{reviewId},#{approved},#{username},#{reason})
   on conflict(reviewid) do update set is_approved=excluded.is_approved,
-   reviewed_by=excluded.reviewed_by,rejection_reason=excluded.rejection_reason,reviewed_at=current_timestamp
+   reviewed_by=excluded.reviewed_by,rejection_reason=excluded.rejection_reason,reviewed_at=clock_timestamp(),version=review_moderation.version+1
  </insert>
 </mapper>

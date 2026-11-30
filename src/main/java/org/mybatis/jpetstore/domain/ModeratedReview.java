@@ -16,6 +16,16 @@
 package org.mybatis.jpetstore.domain;
 
 public class ModeratedReview {
+  private long version;
+
+  public long getVersion() {
+    return version;
+  }
+
+  public void setVersion(long value) {
+    version = value;
+  }
+
   private int reviewId;
   private String productId;
   private String productName;

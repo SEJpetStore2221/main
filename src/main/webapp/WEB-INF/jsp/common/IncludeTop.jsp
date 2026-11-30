@@ -15,7 +15,7 @@
        limitations under the License.
 
 --%>
-<%@ page contentType="text/html;charset=UTF-8" language="java"%>
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c"%>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/fmt" prefix="fmt"%>
 
@@ -27,7 +27,7 @@
     <link rel="StyleSheet" href="${pageContext.request.contextPath}/css/jpetstore.css" type="text/css" media="screen" />
     <meta name="generator" content="HTML Tidy for Linux/x86 (vers 1st November 2002), see www.w3.org" />
     <title>JPetStore Demo</title>
-    <meta content="text/html; charset=windows-1252" http-equiv="Content-Type" />
+    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
     <meta http-equiv="Cache-Control" content="max-age=0" />
     <meta http-equiv="Cache-Control" content="no-cache" />
     <meta http-equiv="expires" content="0" />
@@ -55,6 +55,9 @@
                         <a href="${pageContext.request.contextPath}/account/signoff">Sign Out</a>
                         <img align="middle" src="${pageContext.request.contextPath}/images/separator.gif" />
                         <a href="${pageContext.request.contextPath}/account/edit">My Account</a>
+                        <c:if test="${adminAccess}">
+                            | <a href="${pageContext.request.contextPath}/admin/">관리자 페이지</a>
+                        </c:if>
                     </c:otherwise>
                 </c:choose>
                 <img align="middle" src="${pageContext.request.contextPath}/images/separator.gif" />

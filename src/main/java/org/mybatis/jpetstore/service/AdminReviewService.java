@@ -28,14 +28,15 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AdminReviewService {
   private final AdminReviewMapper mapper;
+  private final AdminAccessService access;
 
-  public AdminReviewService(AdminReviewMapper mapper) {
+  public AdminReviewService(AdminReviewMapper mapper, AdminAccessService access) {
     this.mapper = mapper;
+    this.access = access;
   }
 
   public void requireAdmin(String username) {
-    if (username == null || mapper.countAdmin(username) != 1)
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 접근할 수 있습니다.");
+    access.requireAdmin(username);
   }
 
   public void validateStatus(String status) {
@@ -43,21 +44,47 @@ public class AdminReviewService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 검수 상태입니다.");
   }
 
+  public void validateSort(String sort) {
+    if (!Arrays.asList("ID_DESC", "ID_ASC", "DATE_DESC", "DATE_ASC", "STAR_DESC", "STAR_ASC").contains(sort)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 정렬 기준입니다.");
+    }
+  }
+
   public List<ModeratedReview> list(String username, String status, int page) {
+    return list(username, status, page, "ID_ASC");
+  }
+
+  public List<ModeratedReview> list(String username, String status, int page, String sort) {
+    return list(username, status, page, sort, "");
+  }
+
+  public String normalizeQuery(String query) {
+    String value = query == null ? "" : query.trim();
+    if (value.length() > 100)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색어는 100자 이내로 입력하세요.");
+    return value;
+  }
+
+  public List<ModeratedReview> list(String username, String status, int page, String sort, String query) {
     requireAdmin(username);
     validateStatus(status);
+    validateSort(sort);
     if (page < 1 || page > 1000000)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    return mapper.list(status, (page - 1) * 20);
+    return mapper.listFiltered(status, (page - 1) * 20, sort, normalizeQuery(query));
   }
 
   public int count(String status) {
+    return count(status, "");
+  }
+
+  public int count(String status, String query) {
     validateStatus(status);
-    return mapper.count(status);
+    return mapper.countFiltered(status, normalizeQuery(query));
   }
 
   @Transactional
-  public void moderate(String username, int reviewId, int approved, String reason) {
+  public boolean moderate(String username, int reviewId, int approved, String reason, long expectedVersion) {
     requireAdmin(username);
     if (approved != 0 && approved != 1)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -66,6 +93,13 @@ public class AdminReviewService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "반려 사유를 1~500자로 입력하세요.");
     if (mapper.lockReview(reviewId) == null)
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    Long storedVersion = mapper.getVersion(reviewId);
+    if (expectedVersion != (storedVersion == null ? 0L : storedVersion)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 관리자가 처리했거나 검수 결과가 변경되었습니다. 최신 결과를 확인한 뒤 다시 처리하세요.");
+    }
+    if (Integer.valueOf(approved).equals(mapper.getApproval(reviewId)))
+      return false;
     mapper.save(reviewId, approved, username, approved == 1 ? null : cleaned);
+    return true;
   }
 }

@@ -50,13 +50,63 @@ class AdminReviewControllerTest {
 
   @Test
   void csrfRequiredAndValidSubmission() throws Exception {
+    when(service.normalizeQuery(" ")).thenReturn("");
+    when(service.normalizeQuery("")).thenReturn("");
+    when(service.moderate("admin", 1, 1, "", 0L)).thenReturn(true);
     MockHttpSession session = login();
     session.setAttribute("adminReviewCsrf", "token");
-    mvc.perform(post("/admin/reviews/1").session(session).param("approved", "1").param("csrf", "wrong"))
+    mvc.perform(
+        post("/admin/reviews/1").session(session).param("approved", "1").param("csrf", "wrong").param("version", "0"))
         .andExpect(status().isForbidden());
     verifyNoInteractions(service);
-    mvc.perform(post("/admin/reviews/1").session(session).param("approved", "1").param("csrf", "token"))
-        .andExpect(redirectedUrl("/admin/reviews?status=PENDING"));
-    verify(service).moderate("admin", 1, 1, "");
+    mvc.perform(
+        post("/admin/reviews/1").session(session).param("approved", "1").param("csrf", "token").param("version", "0"))
+        .andExpect(redirectedUrl("/admin/reviews?page=1&status=PENDING&sort=ID_ASC"))
+        .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("moderationMessage"))
+            .isEqualTo("후기 #1을 통과 처리했습니다."));
+    verify(service).moderate("admin", 1, 1, "", 0L);
+  }
+
+  @Test
+  void errorsPreserveReasonAndCurrentPage() throws Exception {
+    when(service.normalizeQuery("")).thenReturn("");
+    when(service.moderate("admin", 1, 0, "근거 확인", 0L)).thenThrow(
+        new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+            "다른 관리자가 처리했습니다."));
+    MockHttpSession session = login();
+    session.setAttribute("adminReviewCsrf", "token");
+    mvc.perform(post("/admin/reviews/1").session(session).param("approved", "0").param("reason", "근거 확인")
+        .param("csrf", "token").param("version", "0").param("page", "2"))
+        .andExpect(redirectedUrl("/admin/reviews?page=2&status=PENDING&sort=ID_ASC")).andExpect(result -> {
+          org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("errorReason")).isEqualTo("근거 확인");
+          org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("errorReviewId")).isEqualTo(1);
+          org.assertj.core.api.Assertions.assertThat(result.getFlashMap().get("moderationError"))
+              .isEqualTo("다른 관리자가 처리했습니다.");
+        });
+  }
+
+  @Test
+  void clampsPageAfterLastItemIsProcessed() throws Exception {
+    when(service.normalizeQuery("")).thenReturn("");
+    when(service.count("PENDING", "")).thenReturn(20);
+    mvc.perform(get("/admin/reviews").session(login()).param("page", "2")).andExpect(result -> {
+      org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getModel().get("page")).isEqualTo(1);
+      org.assertj.core.api.Assertions.assertThat(result.getModelAndView().getModel().get("rangeEnd")).isEqualTo(20);
+    });
+    verify(service).list("admin", "PENDING", 1, "ID_ASC", "");
+  }
+
+  @Test
+  void navigationChecksCurrentAdminMembership() {
+    org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest();
+    org.mybatis.jpetstore.service.AdminAccessService access = mock(
+        org.mybatis.jpetstore.service.AdminAccessService.class);
+    AdminNavigationAdvice advice = new AdminNavigationAdvice(access);
+    org.assertj.core.api.Assertions.assertThat(advice.adminAccess(request)).isFalse();
+    verifyNoInteractions(service);
+    request.setSession(login());
+    when(access.isAdmin("admin")).thenReturn(true, false);
+    org.assertj.core.api.Assertions.assertThat(advice.adminAccess(request)).isTrue();
+    org.assertj.core.api.Assertions.assertThat(advice.adminAccess(request)).isFalse();
   }
 }

@@ -21,11 +21,22 @@ import org.apache.ibatis.annotations.Param;
 import org.mybatis.jpetstore.domain.ModeratedReview;
 
 public interface AdminReviewMapper {
-  int countAdmin(String username);
+  default List<ModeratedReview> list(String status, int offset, String sort) {
+    return listFiltered(status, offset, sort, "");
+  }
 
-  List<ModeratedReview> list(@Param("status") String status, @Param("offset") int offset);
+  List<ModeratedReview> listFiltered(@Param("status") String status, @Param("offset") int offset,
+      @Param("sort") String sort, @Param("query") String query);
 
-  int count(String status);
+  default int count(String status) {
+    return countFiltered(status, "");
+  }
+
+  int countFiltered(@Param("status") String status, @Param("query") String query);
+
+  Integer getApproval(int reviewId);
+
+  Long getVersion(int reviewId);
 
   Integer lockReview(int reviewId);
 
