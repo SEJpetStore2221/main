@@ -20,9 +20,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.mapper.QuizMapper;
+import org.mybatis.jpetstore.mapper.QuizResultMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Picks the pre-purchase quiz questions for the animals in a cart.
@@ -34,9 +38,11 @@ public class QuizService {
   public static final int QUESTIONS_PER_ANIMAL = 3;
 
   private final QuizMapper quizMapper;
+  private final QuizResultMapper quizResultMapper;
 
-  public QuizService(QuizMapper quizMapper) {
+  public QuizService(QuizMapper quizMapper, QuizResultMapper quizResultMapper) {
     this.quizMapper = quizMapper;
+    this.quizResultMapper = quizResultMapper;
   }
 
   public List<Quiz> getQuizListByProduct(String productId) {
@@ -60,6 +66,30 @@ public class QuizService {
       picked.addAll(quizList.subList(0, Math.min(QUESTIONS_PER_ANIMAL, quizList.size())));
     }
     return picked;
+  }
+
+  /**
+   * Saves how the buyer answered each question, once the order has been placed.
+   *
+   * @param results
+   *          the results (all with the new order id)
+   */
+  @Transactional
+  public void saveQuizResults(List<QuizResult> results) {
+    for (QuizResult result : results) {
+      quizResultMapper.insertQuizResult(result);
+    }
+  }
+
+  public List<PurchasedAnimal> getPurchasedAnimalList(String username) {
+    return quizResultMapper.getPurchasedAnimalList(username);
+  }
+
+  /**
+   * Quiz results of one animal in one order. Empty if the order is not the user's or has no quiz result.
+   */
+  public List<QuizResult> getQuizResultList(String username, int orderId, String productId) {
+    return quizResultMapper.getQuizResultList(username, orderId, productId);
   }
 
 }

@@ -24,6 +24,7 @@ import javax.servlet.http.HttpSession;
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.Order;
 import org.mybatis.jpetstore.service.OrderService;
+import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -60,6 +61,10 @@ public class OrderController {
   /** The order service. */
   @Autowired
   private OrderService orderService;
+
+  /** The quiz service. */
+  @Autowired
+  private QuizService quizService;
 
   /**
    * List orders.
@@ -149,7 +154,12 @@ public class OrderController {
     // submits confirmed=true with no other fields, so @ModelAttribute Order is empty
     if (confirmed) {
       if (sessionOrder != null) {
+        // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
+        QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
         orderService.insertOrder(sessionOrder);
+        if (quizSession != null) {
+          quizService.saveQuizResults(quizSession.toQuizResults(sessionOrder.getOrderId()));
+        }
         session.setAttribute("cart", new Cart());
         session.removeAttribute(QuizController.QUIZ_SESSION);
         model.addAttribute("message", "Thank you, your order has been submitted.");
