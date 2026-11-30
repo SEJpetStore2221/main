@@ -15,7 +15,8 @@
  */
 package org.mybatis.jpetstore.mapper;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -192,5 +193,54 @@ class AdminQuizMapperTest {
     assertThatThrownBy(() -> intake.submit(q, Collections.singletonList(1)))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(admin.count("PENDING")).isZero();
+  }
+
+  @Test
+  void requestIdRetriesAreIdempotentAndConflictingPayloadIsRejected() {
+    int id = intake.submit("generation-1", candidate(), Arrays.asList(1, 1));
+    assertThat(intake.submit("generation-1", candidate(), Collections.singletonList(1))).isEqualTo(id);
+    assertThat(admin.count("PENDING")).isEqualTo(1);
+    assertThat(mapper.getSources(id)).hasSize(1);
+    ReviewQuizCandidate changed = candidate();
+    changed.setQuestion("다른 문제");
+    assertThatThrownBy(() -> intake.submit("generation-1", changed, Collections.singletonList(1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    reviews.deleteReview(1);
+    assertThat(intake.submit("generation-1", candidate(), Collections.singletonList(1))).isEqualTo(id);
+    assertThat(mapper.getSources(id).get(0).isChanged()).isTrue();
+  }
+
+  @Test
+  void legacyRegistrationAlsoDeduplicatesExactPayload() {
+    int id = submit();
+    assertThat(submit()).isEqualTo(id);
+    assertThat(admin.count("PENDING")).isEqualTo(1);
+  }
+
+  @Test
+  void publicationHandoffUsesExactContentAndLatestApprovalVersion() {
+    int id = submit();
+    int quizId = 100001;
+    jdbc.update("insert into quiz(quizid,productid,question,choice1,choice2,choice3,choice4,answer,explanation) "
+        + "select ?,productid,question,choice1,choice2,choice3,choice4,answer,explanation from review_ai_quiz where candidateid=?",
+        quizId, id);
+    assertThatThrownBy(() -> intake.linkPublishedQuiz(id, quizId, 0)).isInstanceOf(IllegalArgumentException.class);
+    admin.moderate("j2ee", id, 1, null, 0);
+    long approvedVersion = mapper.getVersion(id);
+    assertThatThrownBy(() -> intake.linkPublishedQuiz(id, 1, approvedVersion))
+        .isInstanceOf(IllegalArgumentException.class);
+    intake.linkPublishedQuiz(id, quizId, approvedVersion);
+    assertThat(intake.getEligiblePublishedQuizIds("FI-SW-01")).containsExactly(quizId);
+    assertThat(admin.getCandidate("j2ee", id).getPublicationCurrent()).isTrue();
+    admin.moderate("j2ee", id, 0, "근거 재확인", approvedVersion);
+    assertThat(intake.getEligiblePublishedQuizIds("FI-SW-01")).isEmpty();
+    admin.moderate("j2ee", id, 1, null, mapper.getVersion(id));
+    assertThat(intake.getEligiblePublishedQuizIds("FI-SW-01")).isEmpty();
+    assertThatThrownBy(() -> intake.linkPublishedQuiz(id, quizId, approvedVersion))
+        .isInstanceOf(IllegalArgumentException.class);
+    intake.linkPublishedQuiz(id, quizId, mapper.getVersion(id));
+    assertThat(intake.getEligiblePublishedQuizIds("FI-SW-01")).containsExactly(quizId);
+    jdbc.update("update quiz set question='직접 변경된 문제' where quizid=?", quizId);
+    assertThat(intake.getEligiblePublishedQuizIds("FI-SW-01")).isEmpty();
   }
 }

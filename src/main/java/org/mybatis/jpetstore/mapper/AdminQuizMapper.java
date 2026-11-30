@@ -41,7 +41,20 @@ public interface AdminQuizMapper {
   void save(@Param("candidateId") int candidateId, @Param("approved") int approved, @Param("username") String username,
       @Param("reason") String reason);
 
-  void insertCandidate(ReviewQuizCandidate candidate);
+  int insertCandidate(ReviewQuizCandidate candidate);
+
+  ReviewQuizCandidate getByRequestId(String requestId);
+
+  org.mybatis.jpetstore.domain.Quiz lockPublishedQuiz(int quizId);
+
+  Integer getLinkedQuizId(int candidateId);
+
+  Integer getLinkedCandidateId(int quizId);
+
+  void linkPublishedQuiz(@Param("candidateId") int candidateId, @Param("quizId") int quizId,
+      @Param("version") long version);
+
+  List<Integer> getEligiblePublishedQuizIds(String productId);
 
   Review lockApprovedSource(@Param("reviewId") int reviewId, @Param("productId") String productId);
 

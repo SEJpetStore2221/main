@@ -19,13 +19,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.mybatis.jpetstore.mapper.AdminQuizMapper">
  <sql id="selectCandidate">
-  select q.candidateid, q.productid, p.name as productName, q.question,
+  select q.generation_request_id as generationRequestId,q.generation_payload_hash as generationPayloadHash,
+   pub.quizid as publishedQuizId,
+   case when m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation then true else false end as publicationCurrent,
+   q.candidateid, q.productid, p.name as productName, q.question,
    q.choice1,q.choice2,q.choice3,q.choice4,q.answer,q.explanation,q.created_at as createdAt,
    m.reviewed_at as reviewedAt,m.reviewed_by as reviewedBy,m.rejection_reason as rejectionReason,
    coalesce(m.version,0) as version,
    case when m.candidateid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
   from review_ai_quiz q join product p on p.productid=q.productid
   left join quiz_moderation m on m.candidateid=q.candidateid
+  left join review_ai_quiz_publication pub on pub.candidateid=q.candidateid
+  left join quiz published on published.quizid=pub.quizid
  </sql>
  <sql id="filter">
   <choose>
@@ -62,7 +67,7 @@
   from review_ai_quiz_source s left join review_moderation m on m.reviewid=s.reviewid
   where s.candidateid=#{value} order by s.original_reviewid
  </select>
- <select id="lockCandidate" resultType="int">select candidateid from review_ai_quiz where candidateid=#{value} for update</select>
+ <select id="lockCandidate" resultType="int" flushCache="true" useCache="false">select candidateid from review_ai_quiz where candidateid=#{value} for update</select>
  <select id="getVersion" resultType="long">select version from quiz_moderation where candidateid=#{value}</select>
  <select id="getApproval" resultType="int">select is_approved from quiz_moderation where candidateid=#{value}</select>
  <insert id="save">
@@ -72,8 +77,9 @@
    rejection_reason=excluded.rejection_reason,reviewed_at=clock_timestamp(),version=quiz_moderation.version+1
  </insert>
  <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="candidateId" keyColumn="candidateid">
-  insert into review_ai_quiz(productid,question,choice1,choice2,choice3,choice4,answer,explanation)
-  values(#{productId},#{question},#{choice1},#{choice2},#{choice3},#{choice4},#{answer},#{explanation})
+  insert into review_ai_quiz(productid,question,choice1,choice2,choice3,choice4,answer,explanation,generation_request_id,generation_payload_hash)
+  values(#{productId},#{question},#{choice1},#{choice2},#{choice3},#{choice4},#{answer},#{explanation},#{generationRequestId},#{generationPayloadHash})
+  on conflict(generation_request_id) do nothing
  </insert>
  <select id="lockApprovedSource" resultType="Review">
   select r.* from review r join review_moderation m on m.reviewid=r.reviewid
@@ -85,5 +91,19 @@
  </insert>
  <select id="getApprovedByProduct" resultType="ReviewQuizCandidate">
   <include refid="selectCandidate"/>where m.is_approved=1 and q.productid=#{value} order by q.candidateid
+ </select>
+ <select id="getByRequestId" resultType="ReviewQuizCandidate"><include refid="selectCandidate"/>where q.generation_request_id=#{value}</select>
+ <select id="lockPublishedQuiz" resultType="Quiz">select * from quiz where quizid=#{value} for share</select>
+ <select id="getLinkedQuizId" resultType="int">select quizid from review_ai_quiz_publication where candidateid=#{value}</select>
+ <select id="getLinkedCandidateId" resultType="int">select candidateid from review_ai_quiz_publication where quizid=#{value}</select>
+ <insert id="linkPublishedQuiz">
+  insert into review_ai_quiz_publication(candidateid,quizid,candidate_version) values(#{candidateId},#{quizId},#{version})
+  on conflict(candidateid) do update set candidate_version=excluded.candidate_version,linked_at=clock_timestamp()
+ </insert>
+ <select id="getEligiblePublishedQuizIds" resultType="int" flushCache="true" useCache="false">
+  select published.quizid from review_ai_quiz q join quiz_moderation m on m.candidateid=q.candidateid
+  join review_ai_quiz_publication pub on pub.candidateid=q.candidateid join quiz published on published.quizid=pub.quizid
+  where q.productid=#{value} and m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation
+  order by q.candidateid
  </select>
 </mapper>

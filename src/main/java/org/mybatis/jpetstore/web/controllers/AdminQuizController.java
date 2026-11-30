@@ -15,8 +15,6 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
-import java.util.UUID;
-
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.service.AdminQuizService;
@@ -56,19 +54,13 @@ public class AdminQuizController {
     service.requireAdmin(user);
     service.validateStatus(status);
     service.validateSort(sort);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     query = service.normalizeQuery(query);
     int total = service.count(status, query);
-    int pages = Math.max(1, (total + 19) / 20);
-    page = Math.min(page, pages);
-    model.addAttribute("totalPages", pages);
-    model.addAttribute("rangeStart", total == 0 ? 0 : (page - 1) * 20 + 1);
-    model.addAttribute("rangeEnd", Math.min(page * 20, total));
+    page = AdminPageSupport.paginate(model, page, total);
     model.addAttribute("query", query);
     model.addAttribute("quizzes", service.list(user, status, page, sort, query));
-    if (session.getAttribute("adminQuizCsrf") == null)
-      session.setAttribute("adminQuizCsrf", UUID.randomUUID().toString());
+    AdminPageSupport.csrf(session, "adminQuizCsrf");
     model.addAttribute("adminSection", "quizzes");
     model.addAttribute("adminTitle", "후기 기반 AI 퀴즈 검수");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
@@ -93,10 +85,12 @@ public class AdminQuizController {
       return "redirect:/account";
     service.validateStatus(status);
     service.validateSort(sort);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     model.addAttribute("quiz", service.getCandidate(user, candidateId));
-    model.addAttribute("sources", service.getSources(user, candidateId));
+    java.util.List<org.mybatis.jpetstore.domain.ReviewQuizSource> sources = service.getSources(user, candidateId);
+    model.addAttribute("sources", sources);
+    model.addAttribute("sourceWarningCount",
+        sources.stream().filter(org.mybatis.jpetstore.domain.ReviewQuizSource::isChanged).count());
     model.addAttribute("status", status);
     model.addAttribute("sort", sort);
     model.addAttribute("query", service.normalizeQuery(query));
@@ -104,8 +98,7 @@ public class AdminQuizController {
     model.addAttribute("adminSection", "quizzes");
     model.addAttribute("adminTitle", "퀴즈 검수 상세");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
-    if (session.getAttribute("adminQuizCsrf") == null)
-      session.setAttribute("adminQuizCsrf", UUID.randomUUID().toString());
+    AdminPageSupport.csrf(session, "adminQuizCsrf");
     return "admin/QuizDetail";
   }
 
@@ -125,8 +118,7 @@ public class AdminQuizController {
     service.validateStatus(status);
     service.validateSort(sort);
     query = service.normalizeQuery(query);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     boolean detailError = false;
     try {
       boolean changed = service.moderate(user, candidateId, approved, reason, version);

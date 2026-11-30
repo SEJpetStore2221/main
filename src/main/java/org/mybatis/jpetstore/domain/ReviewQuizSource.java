@@ -75,4 +75,8 @@ public class ReviewQuizSource {
   public void setSourceCreatedAt(java.time.LocalDateTime value) {
     sourceCreatedAt = value;
   }
+
+  public boolean isChanged() {
+    return !"APPROVED".equals(sourceStatus);
+  }
 }

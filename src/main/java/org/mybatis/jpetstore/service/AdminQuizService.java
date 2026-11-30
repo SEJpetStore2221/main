@@ -15,7 +15,6 @@
  */
 package org.mybatis.jpetstore.service;
 
-import java.util.Arrays;
 import java.util.List;
 
 import org.mybatis.jpetstore.domain.ReviewQuizCandidate;
@@ -40,14 +39,11 @@ public class AdminQuizService {
   }
 
   public void validateStatus(String status) {
-    if (!Arrays.asList("PENDING", "APPROVED", "REJECTED").contains(status))
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 검수 상태입니다.");
+    AdminModerationRules.status(status);
   }
 
   public void validateSort(String sort) {
-    if (!Arrays.asList("ID_DESC", "ID_ASC", "DATE_DESC", "DATE_ASC").contains(sort)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "잘못된 정렬 기준입니다.");
-    }
+    AdminModerationRules.sort(sort, false);
   }
 
   public List<ReviewQuizCandidate> list(String username, String status, int page) {
@@ -59,10 +55,7 @@ public class AdminQuizService {
   }
 
   public String normalizeQuery(String query) {
-    String value = query == null ? "" : query.trim();
-    if (value.length() > 100)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "검색어는 100자 이내로 입력하세요.");
-    return value;
+    return AdminModerationRules.query(query);
   }
 
   public List<ReviewQuizCandidate> list(String username, String status, int page, String sort, String query) {
@@ -94,17 +87,11 @@ public class AdminQuizService {
   @Transactional
   public boolean moderate(String username, int candidateId, int approved, String reason, long expectedVersion) {
     requireAdmin(username);
-    if (approved != 0 && approved != 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    String cleaned = reason == null ? "" : reason.trim();
-    if (approved == 0 && (cleaned.isEmpty() || cleaned.length() > 500))
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "반려 사유를 1~500자로 입력하세요.");
+    String cleaned = AdminModerationRules.reason(approved, reason);
     if (mapper.lockCandidate(candidateId) == null)
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     Long storedVersion = mapper.getVersion(candidateId);
-    if (expectedVersion != (storedVersion == null ? 0L : storedVersion)) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 관리자가 처리했거나 검수 결과가 변경되었습니다. 최신 결과를 확인한 뒤 다시 처리하세요.");
-    }
+    AdminModerationRules.version(storedVersion, expectedVersion);
     if (Integer.valueOf(approved).equals(mapper.getApproval(candidateId)))
       return false;
     if (approved == 1 && mapper.getSources(candidateId).isEmpty())

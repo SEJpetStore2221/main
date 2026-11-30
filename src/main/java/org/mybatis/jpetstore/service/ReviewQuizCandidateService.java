@@ -41,6 +41,12 @@ public class ReviewQuizCandidateService {
 
   @Transactional
   public int submit(ReviewQuizCandidate candidate, List<Integer> sourceReviewIds) {
+    validate(candidate, sourceReviewIds);
+    String hash = payloadHash(candidate, sourceReviewIds);
+    return submit("legacy-" + hash, candidate, sourceReviewIds);
+  }
+
+  private void validate(ReviewQuizCandidate candidate, List<Integer> sourceReviewIds) {
     if (candidate == null)
       throw new IllegalArgumentException("후기 AI 퀴즈 후보가 필요합니다.");
     text(candidate.getProductId(), 10);
@@ -53,6 +59,20 @@ public class ReviewQuizCandidateService {
     if (sourceReviewIds == null || sourceReviewIds.isEmpty() || sourceReviewIds.size() > 100
         || sourceReviewIds.contains(null))
       throw new IllegalArgumentException("근거 후기 1~100개가 필요합니다.");
+  }
+
+  @Transactional
+  public int submit(String requestId, ReviewQuizCandidate candidate, List<Integer> sourceReviewIds) {
+    validate(candidate, sourceReviewIds);
+    if (requestId == null || requestId.trim().isEmpty() || requestId.trim().length() > 100)
+      throw new IllegalArgumentException("생성 요청 ID는 1~100자로 입력하세요.");
+    requestId = requestId.trim();
+    String hash = payloadHash(candidate, sourceReviewIds);
+    ReviewQuizCandidate existing = mapper.getByRequestId(requestId);
+    if (existing != null)
+      return replay(existing, candidate, hash);
+    candidate.setGenerationRequestId(requestId);
+    candidate.setGenerationPayloadHash(hash);
     List<Review> sources = new ArrayList<>();
     for (Integer id : new TreeSet<>(sourceReviewIds)) {
       Review review = mapper.lockApprovedSource(id, candidate.getProductId());
@@ -60,10 +80,62 @@ public class ReviewQuizCandidateService {
         throw new IllegalArgumentException("동일 상품의 통과한 후기만 근거로 사용할 수 있습니다.");
       sources.add(review);
     }
-    mapper.insertCandidate(candidate);
+    if (mapper.insertCandidate(candidate) == 0) {
+      return replay(mapper.getByRequestId(requestId), candidate, hash);
+    }
     for (Review source : sources)
       mapper.insertSource(candidate.getCandidateId(), source);
     return candidate.getCandidateId();
+  }
+
+  private int replay(ReviewQuizCandidate existing, ReviewQuizCandidate requested, String hash) {
+    if (existing == null || !hash.equals(existing.getGenerationPayloadHash()))
+      throw new IllegalArgumentException("같은 생성 요청 ID에 다른 문제나 근거 후기를 사용할 수 없습니다.");
+    requested.setCandidateId(existing.getCandidateId());
+    return existing.getCandidateId();
+  }
+
+  private String payloadHash(ReviewQuizCandidate candidate, List<Integer> sourceIds) {
+    try {
+      java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+      java.io.DataOutputStream out = new java.io.DataOutputStream(bytes);
+      out.writeUTF(candidate.getProductId());
+      out.writeUTF(candidate.getQuestion());
+      for (String choice : candidate.getChoices())
+        out.writeUTF(choice);
+      out.writeInt(candidate.getAnswer());
+      out.writeUTF(candidate.getExplanation());
+      for (Integer id : new TreeSet<>(sourceIds))
+        out.writeInt(id);
+      byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
+      return java.util.HexFormat.of().formatHex(hash);
+    } catch (java.io.IOException | java.security.NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  /** Called by the publishing owner in the same transaction as quiz creation. Does not write quiz rows. */
+  @Transactional
+  public void linkPublishedQuiz(int candidateId, int quizId, long expectedVersion) {
+    if (mapper.lockCandidate(candidateId) == null)
+      throw new IllegalArgumentException("후보가 없습니다.");
+    ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
+    if (!"APPROVED".equals(candidate.getStatus()) || candidate.getVersion() != expectedVersion)
+      throw new IllegalArgumentException("현재 통과한 검수 버전만 연결할 수 있습니다.");
+    org.mybatis.jpetstore.domain.Quiz quiz = mapper.lockPublishedQuiz(quizId);
+    if (quiz == null || !candidate.getProductId().equals(quiz.getProductId())
+        || !candidate.getQuestion().equals(quiz.getQuestion()) || !candidate.getChoices().equals(quiz.getChoices())
+        || candidate.getAnswer() != quiz.getAnswer() || !candidate.getExplanation().equals(quiz.getExplanation()))
+      throw new IllegalArgumentException("후보와 동일한 상품·문제·보기·정답·해설의 출제 퀴즈만 연결할 수 있습니다.");
+    Integer linked = mapper.getLinkedQuizId(candidateId);
+    Integer owner = mapper.getLinkedCandidateId(quizId);
+    if ((linked != null && linked != quizId) || (owner != null && owner != candidateId))
+      throw new IllegalArgumentException("이미 다른 후보 또는 출제 퀴즈와 연결되어 있습니다.");
+    mapper.linkPublishedQuiz(candidateId, quizId, expectedVersion);
+  }
+
+  public List<Integer> getEligiblePublishedQuizIds(String productId) {
+    return mapper.getEligiblePublishedQuizIds(productId);
   }
 
   public List<ReviewQuizCandidate> getApprovedByProduct(String productId) {

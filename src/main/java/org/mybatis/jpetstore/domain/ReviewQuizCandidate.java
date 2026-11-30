@@ -197,4 +197,44 @@ public class ReviewQuizCandidate implements Serializable {
   public void setVersion(long value) {
     version = value;
   }
+
+  private String generationRequestId;
+
+  public String getGenerationRequestId() {
+    return generationRequestId;
+  }
+
+  public void setGenerationRequestId(String value) {
+    generationRequestId = value;
+  }
+
+  private String generationPayloadHash;
+
+  public String getGenerationPayloadHash() {
+    return generationPayloadHash;
+  }
+
+  public void setGenerationPayloadHash(String value) {
+    generationPayloadHash = value;
+  }
+
+  private Integer publishedQuizId;
+
+  public Integer getPublishedQuizId() {
+    return publishedQuizId;
+  }
+
+  public void setPublishedQuizId(Integer value) {
+    publishedQuizId = value;
+  }
+
+  private boolean publicationCurrent;
+
+  public boolean getPublicationCurrent() {
+    return publicationCurrent;
+  }
+
+  public void setPublicationCurrent(boolean value) {
+    publicationCurrent = value;
+  }
 }
