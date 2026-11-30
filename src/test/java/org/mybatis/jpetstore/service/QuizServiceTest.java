@@ -44,20 +44,23 @@ class QuizServiceTest {
 
     List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02"));
 
-    assertThat(quiz).hasSize(QuizService.QUESTIONS_PER_QUIZ);
+    assertThat(quiz).hasSize(QuizService.QUESTIONS_PER_ANIMAL);
     assertThat(quiz).extracting(Quiz::getQuizId).doesNotHaveDuplicates();
   }
 
   @Test
-  void createQuizAsksAboutEveryAnimalInCart() {
+  void createQuizAsksThreeQuestionsAboutEveryAnimalInCart() {
     when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 10));
     when(quizMapper.getQuizListByProduct("K9-BD-01")).thenReturn(quizList("K9-BD-01", 10));
     when(quizMapper.getQuizListByProduct("AV-SB-02")).thenReturn(quizList("AV-SB-02", 10));
 
     List<Quiz> quiz = quizService.createQuiz(List.of("AV-SB-02", "FI-FW-02", "K9-BD-01"));
 
-    assertThat(quiz).hasSize(3);
-    assertThat(quiz).extracting(Quiz::getProductId).containsExactlyInAnyOrder("AV-SB-02", "FI-FW-02", "K9-BD-01");
+    assertThat(quiz).hasSize(9);
+    assertThat(quiz).extracting(Quiz::getQuizId).doesNotHaveDuplicates();
+    // grouped by animal, in cart order
+    assertThat(quiz).extracting(Quiz::getProductId).containsExactly("AV-SB-02", "AV-SB-02", "AV-SB-02", "FI-FW-02",
+        "FI-FW-02", "FI-FW-02", "K9-BD-01", "K9-BD-01", "K9-BD-01");
   }
 
   @Test
@@ -73,8 +76,12 @@ class QuizServiceTest {
   @Test
   void createQuizReturnsFewerQuestionsWhenNotEnoughExist() {
     when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 2));
+    when(quizMapper.getQuizListByProduct("K9-BD-01")).thenReturn(quizList("K9-BD-01", 10));
 
-    assertThat(quizService.createQuiz(List.of("FI-FW-02"))).hasSize(2);
+    List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02", "K9-BD-01"));
+
+    assertThat(quiz).hasSize(5);
+    assertThat(quiz).filteredOn(q -> q.getProductId().equals("FI-FW-02")).hasSize(2);
   }
 
   private static List<Quiz> quizList(String productId, int count) {
