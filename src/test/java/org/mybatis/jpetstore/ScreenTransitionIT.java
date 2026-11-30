@@ -127,11 +127,13 @@ class ScreenTransitionIT {
     $(By.linkText("Proceed to Checkout")).click();
     assertThat(title()).isEqualTo("JPetStore Demo");
 
-    // Pre-purchase quiz: keep choosing until each question is solved (wrong choices get disabled)
+    // Pre-purchase quiz: one card per animal; choose until right (wrong choices get disabled), then "다음 문제"
     $(By.cssSelector("#Quiz h2")).shouldBe(text("구매 전 퀴즈"));
-    for (int i = 1; i <= 3; i++) {
-      while (!$(By.cssSelector("#q" + i + " .QuizExplanation")).exists()) {
-        $$(By.cssSelector("#q" + i + " button.QuizChoice:enabled")).first().click();
+    while (!$(By.linkText("결제 계속하기")).exists()) {
+      if ($$(By.cssSelector("button.QuizChoice:enabled")).isEmpty()) {
+        $$(By.cssSelector("button.QuizNavButton.Next")).first().click();
+      } else {
+        $$(By.cssSelector("button.QuizChoice:enabled")).first().click();
       }
     }
     $(By.linkText("결제 계속하기")).click();

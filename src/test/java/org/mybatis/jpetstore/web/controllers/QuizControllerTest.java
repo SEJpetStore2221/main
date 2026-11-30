@@ -118,7 +118,7 @@ class QuizControllerTest {
     // answer is 2 (see quizList)
     String view = quizController.answer(0, 1, session);
 
-    assertThat(view).isEqualTo("redirect:/quiz#q1");
+    assertThat(view).isEqualTo("redirect:/quiz#animal1");
     QuizQuestion question = quizSession().getQuestions().get(0);
     assertThat(question.isSolved()).isFalse();
     assertThat(question.getWrongCount()).isEqualTo(1);
@@ -207,6 +207,98 @@ class QuizControllerTest {
     String view = quizController.answer(0, 1, session);
 
     assertThat(view).isEqualTo("redirect:/quiz");
+  }
+
+  @Test
+  void correctAnswerKeepsCardOnQuestionUntilNextIsPressed() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    String view = quizController.answer(0, 2, session);
+
+    assertThat(view).isEqualTo("redirect:/quiz#animal1");
+    QuizSession.AnimalQuiz animal = quizSession().getAnimals().get(0);
+    assertThat(animal.getCurrentIndex()).isEqualTo(0);
+    assertThat(animal.getCurrent().isSolved()).isTrue();
+    assertThat(animal.getNextIndex()).isEqualTo(1);
+
+    assertThat(quizController.move(1, session)).isEqualTo("redirect:/quiz#animal1");
+    animal = quizSession().getAnimals().get(0);
+    assertThat(animal.getCurrentIndex()).isEqualTo(1);
+    assertThat(animal.getQuestionNumber()).isEqualTo(2);
+    assertThat(animal.getPreviousIndex()).isEqualTo(0);
+    assertThat(animal.getNextIndex()).isEqualTo(-1);
+  }
+
+  @Test
+  void wrongAnswerKeepsCardOnSameQuestion() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    quizController.answer(0, 1, session);
+
+    assertThat(quizSession().getAnimals().get(0).getCurrentIndex()).isEqualTo(0);
+  }
+
+  @Test
+  void cardCanGoBackToSolvedQuestionAndForwardAgain() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+    quizController.answer(0, 2, session);
+    quizController.move(1, session);
+
+    assertThat(quizController.move(0, session)).isEqualTo("redirect:/quiz#animal1");
+    QuizSession.AnimalQuiz animal = quizSession().getAnimals().get(0);
+    assertThat(animal.getCurrentIndex()).isEqualTo(0);
+    assertThat(animal.getCurrent().isSolved()).isTrue();
+    assertThat(animal.getPreviousIndex()).isEqualTo(-1);
+    assertThat(animal.getNextIndex()).isEqualTo(1);
+
+    // answering a solved question again does not move the card
+    assertThat(quizController.answer(0, 2, session)).isEqualTo("redirect:/quiz#animal1");
+    assertThat(quizSession().getAnimals().get(0).getCurrentIndex()).isEqualTo(0);
+
+    quizController.move(1, session);
+    assertThat(quizSession().getAnimals().get(0).getCurrentIndex()).isEqualTo(1);
+  }
+
+  @Test
+  void cardCannotSkipAheadOfUnsolvedQuestion() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    quizController.move(2, session);
+    quizController.move(1, session);
+
+    assertThat(quizSession().getAnimals().get(0).getCurrentIndex()).isEqualTo(0);
+    assertThat(quizController.move(5, session)).isEqualTo("redirect:/quiz");
+  }
+
+  @Test
+  void eachAnimalHasItsOwnCard() {
+    Cart cart = cartWith("FI-FW-02");
+    cart.addItem(item("K9-BD-01"), true);
+    session.setAttribute("cart", cart);
+    List<Quiz> quizList = new ArrayList<>(quizList("FI-FW-02", 3));
+    quizList.addAll(quizList("K9-BD-01", 3));
+    when(quizService.createQuiz(anyCollection())).thenReturn(quizList);
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    String view = quizController.answer(3, 2, session);
+
+    assertThat(view).isEqualTo("redirect:/quiz#animal2");
+    List<QuizSession.AnimalQuiz> animals = quizSession().getAnimals();
+    assertThat(animals).hasSize(2);
+    assertThat(animals.get(0).getProductId()).isEqualTo("FI-FW-02");
+    assertThat(animals.get(0).getCurrentIndex()).isEqualTo(0);
+    assertThat(animals.get(1).getProductId()).isEqualTo("K9-BD-01");
+    assertThat(animals.get(1).getCurrentIndex()).isEqualTo(3);
+    assertThat(animals.get(1).getNextIndex()).isEqualTo(4);
+    assertThat(animals.get(1).getSolvedCount()).isEqualTo(1);
   }
 
   private QuizSession quizSession() {
