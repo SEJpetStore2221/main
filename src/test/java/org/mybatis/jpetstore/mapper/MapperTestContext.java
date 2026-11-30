@@ -57,7 +57,9 @@ public class MapperTestContext {
         new ClassPathResource("database/04-review-dataload.sql"),
         new ClassPathResource("database/05-chatbot-schema.sql"),
         new ClassPathResource("database/06-review-moderation-schema.sql"),
-        new ClassPathResource("database/07-review-moderation-version.sql"));
+        new ClassPathResource("database/07-review-moderation-version.sql"),
+        new ClassPathResource("database/08-review-ai-quiz-schema.sql"),
+        new ClassPathResource("database/09-review-ai-quiz-handoff.sql"));
     populator.setSqlScriptEncoding("UTF-8");
     populator.execute(dataSource);
     return dataSource;

@@ -38,5 +38,6 @@
     </header>
     <nav class="AdminNavigation" aria-label="관리자 메뉴">
         <a href="${pageContext.request.contextPath}/admin/reviews" class="${adminSection == 'reviews' ? 'selected' : ''}" ${adminSection == 'reviews' ? 'aria-current="page"' : ''}>후기 검수</a>
+        <a href="${pageContext.request.contextPath}/admin/quizzes" class="${adminSection == 'quizzes' ? 'selected' : ''}" ${adminSection == 'quizzes' ? 'aria-current="page"' : ''}>AI 후기 퀴즈 검수</a>
     </nav>
     <main id="Content">

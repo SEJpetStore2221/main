@@ -15,8 +15,6 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
-import java.util.UUID;
-
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.service.AdminReviewService;
@@ -56,19 +54,13 @@ public class AdminReviewController {
     service.requireAdmin(user);
     service.validateStatus(status);
     service.validateSort(sort);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     query = service.normalizeQuery(query);
     int total = service.count(status, query);
-    int pages = Math.max(1, (total + 19) / 20);
-    page = Math.min(page, pages);
-    model.addAttribute("totalPages", pages);
-    model.addAttribute("rangeStart", total == 0 ? 0 : (page - 1) * 20 + 1);
-    model.addAttribute("rangeEnd", Math.min(page * 20, total));
+    page = AdminPageSupport.paginate(model, page, total);
     model.addAttribute("query", query);
     model.addAttribute("reviews", service.list(user, status, page, sort, query));
-    if (session.getAttribute("adminReviewCsrf") == null)
-      session.setAttribute("adminReviewCsrf", UUID.randomUUID().toString());
+    AdminPageSupport.csrf(session, "adminReviewCsrf");
     model.addAttribute("adminSection", "reviews");
     model.addAttribute("adminTitle", "후기 검수");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
@@ -93,8 +85,7 @@ public class AdminReviewController {
       return "redirect:/account";
     service.validateStatus(status);
     service.validateSort(sort);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     model.addAttribute("review", service.getReview(user, reviewId));
     model.addAttribute("status", status);
     model.addAttribute("sort", sort);
@@ -103,8 +94,7 @@ public class AdminReviewController {
     model.addAttribute("adminSection", "reviews");
     model.addAttribute("adminTitle", "후기 검수 상세");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
-    if (session.getAttribute("adminReviewCsrf") == null)
-      session.setAttribute("adminReviewCsrf", UUID.randomUUID().toString());
+    AdminPageSupport.csrf(session, "adminReviewCsrf");
     return "admin/ReviewDetail";
   }
 
@@ -124,8 +114,7 @@ public class AdminReviewController {
     service.validateStatus(status);
     service.validateSort(sort);
     query = service.normalizeQuery(query);
-    if (page < 1)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    AdminPageSupport.requirePage(page);
     boolean detailError = false;
     try {
       boolean changed = service.moderate(user, reviewId, approved, reason, version);
