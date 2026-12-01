@@ -20,6 +20,7 @@ import javax.servlet.http.HttpSession;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,6 +54,9 @@ public class ReviewController {
       reviewService.addReview(review);
     } catch (IllegalArgumentException e) {
       model.addAttribute("message", e.getMessage());
+      return ERROR_VIEW;
+    } catch (DataIntegrityViolationException e) {
+      model.addAttribute("message", "리뷰를 등록할 수 없습니다. 상품 정보를 확인해주세요");
       return ERROR_VIEW;
     }
     return "redirect:/catalog/viewProduct?productId=" + productId;

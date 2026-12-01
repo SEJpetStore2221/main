@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mybatis.jpetstore.domain.Review;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
@@ -96,6 +98,24 @@ class ReviewMapperTest {
     assertThat(mapper.getReview(1)).isNull();
     assertThat(mapper.getReviewListByProduct("FI-SW-01")).hasSize(1);
     assertThat(mapper.getAverageStarByProduct("FI-SW-01")).isEqualTo(3.0);
+  }
+
+  @Test
+  void countReviewsByUser() {
+    assertThat(mapper.countReviewsByUser("j2ee", "FI-SW-01")).isEqualTo(1);
+    assertThat(mapper.countReviewsByUser("j2ee", "FL-DSH-01")).isZero();
+    assertThat(mapper.countReviewsByUser("ACID", "FL-DSH-01")).isEqualTo(1);
+  }
+
+  @Test
+  void insertReviewRejectsSecondReviewOfSameUserAndProduct() {
+    Review review = new Review();
+    review.setProductId("FI-SW-01");
+    review.setUserId("j2ee");
+    review.setStar(1);
+    review.setContent("두 번째 리뷰");
+
+    assertThatThrownBy(() -> mapper.insertReview(review)).isInstanceOf(DuplicateKeyException.class);
   }
 
 }

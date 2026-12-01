@@ -81,25 +81,29 @@
         </c:otherwise>
     </c:choose>
 
-    <c:if test="${sessionScope.accountBean.authenticated}">
-        <h3>리뷰 쓰기</h3>
-        <form method="post" action="${pageContext.request.contextPath}/review/add">
-            <input type="hidden" name="productId" value="${product.productId}" />
-            별점:
-            <select name="star">
-                <option value="5">★★★★★</option>
-                <option value="4">★★★★</option>
-                <option value="3">★★★</option>
-                <option value="2">★★</option>
-                <option value="1">★</option>
-            </select>
-            <br />
-            <textarea name="content" rows="3" cols="60" maxlength="255" required></textarea>
-            <br />
-            <button type="submit">리뷰 등록</button>
-        </form>
-    </c:if>
-
+    <c:choose>
+        <c:when test="${canWriteReview}">
+            <h3>리뷰 쓰기</h3>
+            <form method="post" action="${pageContext.request.contextPath}/review/add">
+                <input type="hidden" name="productId" value="${product.productId}" />
+                별점:
+                <select name="star">
+                    <option value="5">★★★★★</option>
+                    <option value="4">★★★★</option>
+                    <option value="3">★★★</option>
+                    <option value="2">★★</option>
+                    <option value="1">★</option>
+                </select>
+                <br />
+                <textarea name="content" rows="3" cols="60" maxlength="255" required></textarea>
+                <br />
+                <button type="submit">리뷰 등록</button>
+            </form>
+        </c:when>
+        <c:when test="${sessionScope.accountBean.authenticated}">
+            <p>구매한 회원만 리뷰를 쓸 수 있어요.</p>
+        </c:when>
+    </c:choose>
 </div>
 
 <%@ include file="../common/IncludeBottom.jsp"%>

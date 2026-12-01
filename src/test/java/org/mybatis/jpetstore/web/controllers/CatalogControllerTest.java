@@ -16,6 +16,9 @@
 package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -25,12 +28,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Category;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.ReviewService;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -110,11 +115,41 @@ class CatalogControllerTest {
   void viewProductWithNullIdDoesNotPopulateModel() {
     Model model = new ExtendedModelMap();
 
-    String view = catalogController.viewProduct(null, model);
+    String view = catalogController.viewProduct(null, model, new MockHttpSession());
 
     assertThat(view).isEqualTo("catalog/Product");
     assertThat(model.asMap()).doesNotContainKey("itemList");
     assertThat(model.asMap()).doesNotContainKey("product");
+  }
+
+  /**
+   * A guest never sees the review form, and the purchase check is not run.
+   */
+  @Test
+  void viewProductHidesReviewFormForGuest() {
+    Model model = new ExtendedModelMap();
+
+    catalogController.viewProduct("FI-SW-01", model, new MockHttpSession());
+
+    assertThat(model.asMap().get("canWriteReview")).isEqualTo(false);
+    verify(reviewService, never()).canWriteReview(anyString(), anyString());
+  }
+
+  /**
+   * A signed-in user sees the review form when the review service allows it.
+   */
+  @Test
+  void viewProductAsksReviewServiceForSignedInUser() {
+    Model model = new ExtendedModelMap();
+    Account account = new Account();
+    account.setUsername("j2ee");
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute("accountBean", new AccountController.AccountSession(account, List.of(), true));
+    when(reviewService.canWriteReview("j2ee", "FI-SW-01")).thenReturn(true);
+
+    catalogController.viewProduct("FI-SW-01", model, session);
+
+    assertThat(model.asMap().get("canWriteReview")).isEqualTo(true);
   }
 
   /**
@@ -132,7 +167,7 @@ class CatalogControllerTest {
     when(reviewService.getReviewListByProduct("FI-SW-01")).thenReturn(reviews);
     when(reviewService.getAverageStarByProduct("FI-SW-01")).thenReturn(4.0);
 
-    String view = catalogController.viewProduct("FI-SW-01", model);
+    String view = catalogController.viewProduct("FI-SW-01", model, new MockHttpSession());
 
     assertThat(view).isEqualTo("catalog/Product");
     assertThat(model.asMap().get("product")).isSameAs(product);
