@@ -17,6 +17,8 @@ package org.mybatis.jpetstore.web.controllers;
 
 import java.util.List;
 
+import javax.servlet.http.HttpSession;
+
 import org.mybatis.jpetstore.domain.Category;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
@@ -89,7 +91,8 @@ public class CatalogController {
    * @return the string
    */
   @GetMapping("/viewProduct")
-  public String viewProduct(@RequestParam(value = "productId", required = false) String productId, Model model) {
+  public String viewProduct(@RequestParam(value = "productId", required = false) String productId, Model model,
+      HttpSession session) {
     if (productId != null) {
       List<Item> itemList = catalogService.getItemListByProduct(productId);
       Product product = catalogService.getProduct(productId);
@@ -100,6 +103,11 @@ public class CatalogController {
       model.addAttribute("reviewList", reviewList);
       model.addAttribute("averageStar", averageStar);
     }
+    AccountController.AccountSession accountSession = (AccountController.AccountSession) session
+        .getAttribute("accountBean");
+    boolean canWriteReview = accountSession != null && accountSession.isAuthenticated()
+        && reviewService.canWriteReview(accountSession.getAccount().getUsername(), productId);
+    model.addAttribute("canWriteReview", canWriteReview);
     return "catalog/Product";
   }
 

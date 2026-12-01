@@ -195,7 +195,22 @@ create table review (
     constraint pk_review primary key (reviewid),
     constraint fk_review_1 foreign key (productid) references product (productid),
     constraint fk_review_2 foreign key (userid) references account (userid),
+    constraint uk_review_product_user unique (productid, userid),
     constraint ck_review_star check (star between 1 and 5)
 );
 
 create index reviewProd on review (productid);
+
+-- Pre-purchase quiz result, saved per order when the order is placed
+-- wrongchoices: choices crossed out before the right answer, e.g. '1,3' (empty = right on the first try)
+create table quiz_result (
+    orderid int not null,
+    quizid int not null,
+    productid varchar(10) not null,
+    wrongchoices varchar(20) not null default '',
+    wrongcount int not null,
+    constraint pk_quiz_result primary key (orderid, quizid),
+    constraint fk_quiz_result_1 foreign key (orderid) references orders (orderid),
+    constraint fk_quiz_result_2 foreign key (quizid) references quiz (quizid),
+    constraint fk_quiz_result_3 foreign key (productid) references product (productid)
+);

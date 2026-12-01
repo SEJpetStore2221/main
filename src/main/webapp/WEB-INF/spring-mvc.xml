@@ -27,6 +27,15 @@
 
     <mvc:annotation-driven />
     <mvc:default-servlet-handler />
+    <mvc:interceptors>
+        <mvc:interceptor>
+            <mvc:mapping path="/admin"/>
+            <mvc:mapping path="/admin/**"/>
+            <bean class="org.mybatis.jpetstore.web.configuration.AdminAccessInterceptor">
+                <constructor-arg ref="adminAccessService"/>
+            </bean>
+        </mvc:interceptor>
+    </mvc:interceptors>
 
     <context:component-scan base-package="org.mybatis.jpetstore.web.controllers" />
 

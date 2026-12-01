@@ -318,3 +318,26 @@ body>#Banner {
   background-color:#ccc;
   text-align:left;
 }
+
+/* Keep account/admin links inside the storefront header at smaller widths. */
+#Header { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.6fr) minmax(140px, 1fr); background: #000; }
+#Header #Logo, #Header #Menu, #Header #Search { float: none; width: auto; height: auto; min-height: 9ex; line-height: normal; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: .5em; }
+#Header #Logo img { max-width: 100%; height: auto; display: block; }
+#Header #MenuContent { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3em; line-height: 1.6; }
+#Header #MenuContent a { white-space: nowrap; }
+#Header #Search form { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em; min-width: 0; }
+#Header #Search input[type="text"] { min-width: 0; width: 10em; max-width: 100%; box-sizing: border-box; }
+#Header #QuickLinks { grid-column: 1 / -1; width: 100%; }
+@media (max-width: 850px) {
+  #Header { grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); }
+  #Header #Search { grid-column: 1 / -1; min-height: 0; }
+}
+
+#Header { width: 99%; }
+#Header > #Logo, #Header > #Menu, #Header > #Search { min-width: 0; overflow: hidden; }
+#Header #MenuContent { max-width: 100%; }
+#Header #Menu { align-self: stretch; }
+@media (max-width: 1100px) {
+  #Header { grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); }
+  #Header #Search { grid-column: 1 / -1; min-height: 0; }
+}

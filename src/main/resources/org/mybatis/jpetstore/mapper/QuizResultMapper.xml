@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="org.mybatis.jpetstore.mapper.QuizResultMapper">
+
+  <insert id="insertQuizResult" parameterType="QuizResult">
+    INSERT INTO QUIZ_RESULT (ORDERID, QUIZID, PRODUCTID, WRONGCHOICES, WRONGCOUNT)
+    VALUES (#{orderId}, #{quizId}, #{productId}, #{wrongChoices}, #{wrongCount})
+  </insert>
+
+  <select id="getQuizResultList" resultType="QuizResult">
+    SELECT
+      R.ORDERID,
+      R.QUIZID,
+      R.PRODUCTID,
+      R.WRONGCHOICES,
+      R.WRONGCOUNT,
+      P.NAME AS productName,
+      Q.QUESTION,
+      Q.CHOICE1,
+      Q.CHOICE2,
+      Q.CHOICE3,
+      Q.CHOICE4,
+      Q.ANSWER,
+      Q.EXPLANATION
+    FROM QUIZ_RESULT R
+    JOIN ORDERS O ON O.ORDERID = R.ORDERID
+    JOIN QUIZ Q ON Q.QUIZID = R.QUIZID
+    JOIN PRODUCT P ON P.PRODUCTID = R.PRODUCTID
+    WHERE O.USERID = #{username}
+      AND R.ORDERID = #{orderId}
+      AND R.PRODUCTID = #{productId}
+    ORDER BY R.QUIZID
+  </select>
+
+  <select id="getPurchasedAnimalList" resultType="PurchasedAnimal">
+    SELECT
+      O.ORDERID,
+      O.ORDERDATE,
+      I.PRODUCTID,
+      P.NAME AS productName,
+      SUM(L.QUANTITY) AS quantity,
+      COALESCE(R.QUIZCOUNT, 0) AS quizCount,
+      COALESCE(R.FIRSTTRYCOUNT, 0) AS firstTryCount
+    FROM ORDERS O
+    JOIN LINEITEM L ON L.ORDERID = O.ORDERID
+    JOIN ITEM I ON I.ITEMID = L.ITEMID
+    JOIN PRODUCT P ON P.PRODUCTID = I.PRODUCTID
+    LEFT JOIN (
+      SELECT ORDERID, PRODUCTID, COUNT(*) AS QUIZCOUNT,
+        SUM(CASE WHEN WRONGCOUNT = 0 THEN 1 ELSE 0 END) AS FIRSTTRYCOUNT
+      FROM QUIZ_RESULT
+      GROUP BY ORDERID, PRODUCTID
+    ) R ON R.ORDERID = O.ORDERID AND R.PRODUCTID = I.PRODUCTID
+    WHERE O.USERID = #{value}
+    GROUP BY O.ORDERID, O.ORDERDATE, I.PRODUCTID, P.NAME, R.QUIZCOUNT, R.FIRSTTRYCOUNT
+    ORDER BY O.ORDERID DESC, P.NAME
+  </select>
+
+</mapper>

@@ -17,6 +17,7 @@ package org.mybatis.jpetstore.mapper;
 
 import java.util.List;
 
+import org.apache.ibatis.annotations.Param;
 import org.mybatis.jpetstore.domain.Review;
 
 /**
@@ -34,4 +35,5 @@ public interface ReviewMapper {
 
   void deleteReview(int reviewId);
 
+  int countReviewsByUser(@Param("userId") String userId, @Param("productId") String productId);
 }
