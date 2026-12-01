@@ -46,8 +46,13 @@ services:
       context: .
     environment:
       DB_URL: jdbc:postgresql://db:5432/jpetstore
+      # AI 챗봇 임베딩용. 셸 환경변수나 .env 파일(커밋 금지)에 VOYAGE_API_KEY=... 를 넣으면 전달된다
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      # 챗봇 답변 문장 생성용 (Claude Haiku 5.5). 없으면 정해진 문구로 답한다
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
       - 8080:8080
     restart: always

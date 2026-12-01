@@ -25,22 +25,37 @@ import org.mybatis.jpetstore.domain.ProductMatch;
  */
 public class ChatReply {
 
-  /** ok: 정상 응답, coming_soon: 준비 중인 기능. */
+  /** ok: 정상 응답, coming_soon: 준비 중인 기능, blocked: 입력 검사에서 막힘. */
   private final String status;
   private final String reply;
   private final List<ProductMatch> products;
   /** 가격/남은 수량 질문일 때만 채운다. 챗봇 화면이 품목마다 [장바구니 담기] 버튼을 그린다. */
   private final List<ItemOffer> items;
+  /** 답변 아래 링크 (퀴즈 페이지, 정보 출처 등). */
+  private final List<ChatLink> links;
+  /** 답변 아래 버튼. 누르면 message 를 사용자의 다음 질문으로 보낸다 (예: "푸들 키우는 법과 특징 알려줘"). */
+  private List<ChatAction> actions = Collections.emptyList();
 
   public ChatReply(String status, String reply, List<ProductMatch> products) {
     this(status, reply, products, null);
   }
 
   public ChatReply(String status, String reply, List<ProductMatch> products, List<ItemOffer> items) {
+    this(status, reply, products, items, null);
+  }
+
+  public ChatReply(String status, String reply, List<ProductMatch> products, List<ItemOffer> items,
+      List<ChatLink> links) {
     this.status = status;
     this.reply = reply;
     this.products = products == null ? Collections.emptyList() : products;
     this.items = items == null ? Collections.emptyList() : items;
+    this.links = links == null ? Collections.emptyList() : links;
+  }
+
+  /** 입력 검사에서 막힌 질문 (악의적인 프롬프트, 너무 긴 질문, 너무 잦은 요청). */
+  public static ChatReply blocked(String reply) {
+    return new ChatReply("blocked", reply, null);
   }
 
   public static ChatReply comingSoon(String reply) {
@@ -61,6 +76,20 @@ public class ChatReply {
 
   public List<ItemOffer> getItems() {
     return items;
+  }
+
+  public List<ChatLink> getLinks() {
+    return links;
+  }
+
+  public List<ChatAction> getActions() {
+    return actions;
+  }
+
+  /** 버튼을 붙인다 (this 를 돌려줌). */
+  public ChatReply withActions(List<ChatAction> actions) {
+    this.actions = actions == null ? Collections.emptyList() : actions;
+    return this;
   }
 
 }

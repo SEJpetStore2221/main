@@ -53,6 +53,9 @@ class ChatbotServiceTest {
   @Mock
   private ItemMapper itemMapper;
 
+  @Mock
+  private ClaudeAnswerWriter answerWriter;
+
   @InjectMocks
   private ChatbotService service;
 
@@ -98,6 +101,48 @@ class ChatbotServiceTest {
         "Category: DOGS. Name: Bulldog. Korean name: 불독, 불도그. Description: Friendly dog from England", "voyage-4-lite",
         "[0.5,0.25]");
     assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-BD-01");
+  }
+
+  @Test
+  void namedAnimalGivesProductLinkAndInfoButtonWithoutApi() {
+    when(mapper.getAllProducts()).thenReturn(
+        List.of(product("K9-PO-02", "DOGS", "Poodle", "dog"), product("K9-BD-01", "DOGS", "Bulldog", "dog")));
+
+    ChatReply reply = service.answer("푸들에 대해 알려줘");
+
+    verify(embeddingClient, never()).embed(any(), any());
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-PO-02");
+    assertThat(reply.getReply()).contains("키우는 법이나 특징도 알려드릴까요?");
+    assertThat(reply.getActions()).extracting(ChatAction::getMessage).containsExactly("푸들 키우는 법과 특징 알려줘");
+  }
+
+  @Test
+  void offTopicQuestionIsRedirectedToAnimalQuestions() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-PO-02", "DOGS", "Poodle", "dog")));
+    when(mapper.getEmbeddedContents()).thenReturn(List.of(Map.of("productId", "K9-PO-02", "content",
+        ChatbotService.toDocument(product("K9-PO-02", "DOGS", "Poodle", "dog")))));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
+    when(mapper.findNearestProducts(anyString(), anyInt())).thenReturn(List.of(match("K9-PO-02", 0.35)));
+    when(answerWriter.write(eq("오늘 날씨 어때?"), anyString())).thenReturn(java.util.Optional.of("OFF_TOPIC"));
+
+    ChatReply reply = service.answer("오늘 날씨 어때?");
+
+    assertThat(reply.getReply()).isEqualTo(ChatbotService.OFF_TOPIC_REPLY);
+    assertThat(reply.getProducts()).isEmpty();
+    assertThat(reply.getActions()).extracting(ChatAction::getMessage)
+        .containsExactlyElementsOf(ChatbotService.EXAMPLE_QUESTIONS);
+  }
+
+  @Test
+  void claudeWritesProductAnswerFromFoundProducts() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-PO-02", "DOGS", "Poodle", "Cute dog from France")));
+    when(answerWriter.write(eq("푸들 어때?"), org.mockito.ArgumentMatchers.contains("Cute dog from France")))
+        .thenReturn(java.util.Optional.of("푸들은 영리하고 털이 잘 안 빠져요."));
+
+    ChatReply reply = service.answer("푸들 어때?");
+
+    assertThat(reply.getReply()).startsWith("푸들은 영리하고 털이 잘 안 빠져요.").contains("키우는 법이나 특징도 알려드릴까요?");
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-PO-02");
   }
 
   @Test

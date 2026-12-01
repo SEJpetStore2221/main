@@ -26,7 +26,6 @@ class ChatIntentClassifierTest {
 
   @Test
   void productQuestions() {
-    assertThat(classifier.classify("조용하고 키우기 쉬운 동물 추천해줘")).isEqualTo(Intent.PRODUCT);
     assertThat(classifier.classify("물에 사는 애완동물")).isEqualTo(Intent.PRODUCT);
     // "입양"만으로는 퀴즈로 보지 않는다
     assertThat(classifier.classify("강아지 입양하고 싶어")).isEqualTo(Intent.PRODUCT);
@@ -35,9 +34,18 @@ class ChatIntentClassifierTest {
   @Test
   void quizQuestions() {
     assertThat(classifier.classify("입양 전 퀴즈 해볼래")).isEqualTo(Intent.QUIZ);
-    assertThat(classifier.classify("입양전 테스트")).isEqualTo(Intent.QUIZ);
-    assertThat(classifier.classify("제가 강아지를 키울 준비가 됐을까요?")).isEqualTo(Intent.QUIZ);
     assertThat(classifier.classify("QUIZ 시작")).isEqualTo(Intent.QUIZ);
+    assertThat(classifier.classify("퀴즈")).isEqualTo(Intent.QUIZ);
+  }
+
+  @Test
+  void onlyTheWordQuizMeansQuiz() {
+    // "퀴즈"라는 말이 없으면 퀴즈 안내가 나오지 않는다
+    assertThat(classifier.classify("강아지 테스트")).isNotEqualTo(Intent.QUIZ);
+    assertThat(classifier.classify("고양이 병 진단")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("입양전 테스트")).isNotEqualTo(Intent.QUIZ);
+    assertThat(classifier.classify("자가진단 해볼래")).isNotEqualTo(Intent.QUIZ);
+    assertThat(classifier.classify("제가 강아지를 키울 준비가 됐을까요?")).isNotEqualTo(Intent.QUIZ);
   }
 
   @Test
@@ -46,7 +54,7 @@ class ChatIntentClassifierTest {
     assertThat(classifier.classify("리뷰 보여줘")).isEqualTo(Intent.REVIEW);
     assertThat(classifier.classify("실제로 키워본 사람들은 시끄럽다고 하나요?")).isEqualTo(Intent.REVIEW);
     // 후기와 퀴즈 키워드가 같이 있으면 후기
-    assertThat(classifier.classify("입양 전 후기 알려줘")).isEqualTo(Intent.REVIEW);
+    assertThat(classifier.classify("퀴즈 후기 알려줘")).isEqualTo(Intent.REVIEW);
   }
 
   @Test
@@ -57,6 +65,33 @@ class ChatIntentClassifierTest {
     assertThat(classifier.classify("재고 있나요")).isEqualTo(Intent.PRICE_STOCK);
     // "얼마나"는 가격 질문이 아니다
     assertThat(classifier.classify("불독은 얼마나 커요?")).isEqualTo(Intent.PRODUCT);
+  }
+
+  @Test
+  void careQuestions() {
+    assertThat(classifier.classify("푸들 키우는 법 알려줘")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("이구아나는 뭘 먹어?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("골든 리트리버 잘 걸리는 유전병")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("페르시안 성격 어때")).isEqualTo(Intent.CARE);
+    // 동물 이름이 없으면 PetCareService 가 null 을 돌려 상품 추천으로 넘어간다 (ChatbotController)
+    assertThat(classifier.classify("조용하고 키우기 쉬운 동물 추천해줘")).isEqualTo(Intent.CARE);
+    // 가격 질문이 먼저
+    assertThat(classifier.classify("푸들 사료 가격")).isEqualTo(Intent.PRICE_STOCK);
+  }
+
+  @Test
+  void quizGuideQuestions() {
+    assertThat(classifier.classify("퀴즈는 어떻게 풀어?")).isEqualTo(Intent.QUIZ);
+  }
+
+  @Test
+  void myAccountQuestions() {
+    assertThat(classifier.classify("내 주문 내역 보여줘")).isEqualTo(Intent.MY_ACCOUNT);
+    assertThat(classifier.classify("제가 산 동물 뭐였죠?")).isEqualTo(Intent.MY_ACCOUNT);
+    assertThat(classifier.classify("내가 구매했던 거 퀴즈 결과")).isEqualTo(Intent.MY_ACCOUNT);
+    assertThat(classifier.classify("내 정보 알려줘")).isEqualTo(Intent.MY_ACCOUNT);
+    // 다른 구매자 이야기는 후기 질문
+    assertThat(classifier.classify("구매한 사람들 후기 어때?")).isEqualTo(Intent.REVIEW);
   }
 
   @Test

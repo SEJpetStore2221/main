@@ -62,7 +62,7 @@ final class KoreanProductNames {
   }
 
   /**
-   * 질문에 이름이 들어 있는 상품 ID 목록 (공백/대소문자 무시). "리트리버"처럼 여러 상품에 걸리는 말은 모두 돌려준다.
+   * 질문에 이름이 들어 있는 상품 ID 목록 (공백/대소문자 무시). 그냥 "리트리버"처럼 여러 상품에 걸리는 말은 모두 돌려준다 ("골든 리트리버"는 골든만).
    *
    * @param englishNames
    *          productId → 영어 상품명 (DB 기준)
@@ -76,14 +76,23 @@ final class KoreanProductNames {
     for (Map.Entry<String, String> entry : englishNames.entrySet()) {
       String productId = entry.getKey();
       boolean mentioned = entry.getValue() != null && normalized.contains(normalize(entry.getValue()));
-      if (!mentioned && normalized.contains("리트리버") && productId.startsWith("K9-RT-")) {
-        mentioned = true;
-      }
       for (String name : NAMES.getOrDefault(productId, List.of())) {
         mentioned |= normalized.contains(name);
       }
       if (mentioned) {
         found.add(productId);
+      }
+    }
+    // "골든 리트리버"처럼 어느 리트리버인지 말했으면 그것만, 그냥 "리트리버"면 둘 다
+    boolean specificRetriever = false;
+    for (String productId : found) {
+      specificRetriever |= productId.startsWith("K9-RT-");
+    }
+    if (!specificRetriever && normalized.contains("리트리버")) {
+      for (String productId : englishNames.keySet()) {
+        if (productId.startsWith("K9-RT-")) {
+          found.add(productId);
+        }
       }
     }
     return found;

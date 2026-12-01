@@ -45,23 +45,112 @@ public class ChatbotService {
   private final EmbeddingClient embeddingClient;
   private final ProductEmbeddingMapper productEmbeddingMapper;
   private final ItemMapper itemMapper;
+  private final ClaudeAnswerWriter answerWriter;
 
   public ChatbotService(EmbeddingClient embeddingClient, ProductEmbeddingMapper productEmbeddingMapper,
-      ItemMapper itemMapper) {
+      ItemMapper itemMapper, ClaudeAnswerWriter answerWriter) {
     this.embeddingClient = embeddingClient;
     this.productEmbeddingMapper = productEmbeddingMapper;
     this.itemMapper = itemMapper;
+    this.answerWriter = answerWriter;
   }
 
   public ChatReply answer(String question) {
     if (question == null || question.isBlank()) {
       return new ChatReply("ok", "궁금한 점을 입력해 주세요. 예) 아이와 키우기 좋은 순한 반려동물 추천해줘", null);
     }
-    List<ProductMatch> matches = findRelatedProducts(question);
+    // "푸들 알려줘"처럼 동물 이름이 있으면 API 호출 없이 그 상품을 쓴다
+    List<ProductMatch> named = findNamedProducts(question);
+    List<ProductMatch> matches = named.isEmpty() ? findRelatedProducts(question) : named;
     if (matches.isEmpty()) {
-      return new ChatReply("ok", "질문과 관련된 상품을 찾지 못했어요. 동물 종류나 원하는 특징을 넣어 다시 질문해 주세요.", matches);
+      // 관련 동물이 없는 질문 (대부분 동물과 관계없는 질문) → 동물 질문을 하도록 안내
+      return withExampleQuestions(OFF_TOPIC_REPLY);
     }
-    return new ChatReply("ok", "질문과 관련 있는 상품을 찾았어요.", matches);
+    List<String> productIds = new ArrayList<>();
+    for (ProductMatch match : matches) {
+      productIds.add(match.getProductId());
+    }
+    List<ChatAction> actions = PetCareGuide.infoActions(productIds);
+    // 답변 문장은 Claude 가 검색된 상품 정보만 근거로 쓴다. 쓸 수 없으면 정해진 문구
+    String template = named.isEmpty() ? "질문과 관련 있는 상품을 찾았어요." : "말씀하신 동물의 상품이에요.";
+    String reply = answerWriter == null ? template
+        : answerWriter.write(question, productReference(productIds)).orElse(template);
+    // 동물과 관계없는 질문이면 상품 대신 동물 질문을 하도록 안내한다
+    if (ClaudeAnswerWriter.isOffTopic(reply)) {
+      return withExampleQuestions(OFF_TOPIC_REPLY);
+    }
+    if (!actions.isEmpty()) {
+      reply += "\n키우는 법이나 특징도 알려드릴까요? 아래 버튼을 눌러 주세요.";
+    }
+    return new ChatReply("ok", reply, matches).withActions(actions);
+  }
+
+  static final String OFF_TOPIC_REPLY = "저는 반려동물 상담 챗봇이라 동물과 관련된 질문에만 답할 수 있어요.\n"
+      + "키우고 싶은 동물이나 궁금한 반려동물에 대해 물어봐 주세요. 예를 들면 이런 질문이 있어요.";
+
+  /** 아래 버튼을 누르면 바로 물어볼 수 있는 동물 관련 예시 질문. */
+  static final List<String> EXAMPLE_QUESTIONS = List.of("아파트에서 키우기 좋은 반려동물 추천해줘", "푸들 키우는 법과 특징 알려줘",
+      "페르시안 잘 걸리는 병 알려줘");
+
+  /** 안내 문구 + 예시 질문 버튼 (상품 없음). */
+  static ChatReply withExampleQuestions(String reply) {
+    List<ChatAction> actions = new ArrayList<>();
+    for (String example : EXAMPLE_QUESTIONS) {
+      actions.add(new ChatAction(example, example));
+    }
+    return new ChatReply("ok", reply, null).withActions(actions);
+  }
+
+  /** Claude 에게 넘길 [참고 정보]: 찾은 상품의 이름, 분류, 설명, 특징/키우는 법 요약. */
+  private String productReference(List<String> productIds) {
+    Map<String, Product> products = new LinkedHashMap<>();
+    for (Product product : productEmbeddingMapper.getAllProducts()) {
+      products.put(product.getProductId(), product);
+    }
+    StringBuilder reference = new StringBuilder("이 가게에서 질문과 관련 있다고 찾은 상품 (관련도 순):");
+    for (String productId : productIds) {
+      Product product = products.get(productId);
+      if (product == null) {
+        continue;
+      }
+      reference.append("\n- ").append(product.getName());
+      String koreanNames = KoreanProductNames.namesOf(productId);
+      if (!koreanNames.isEmpty()) {
+        reference.append(" (").append(koreanNames).append(')');
+      }
+      reference.append(" / 분류: ").append(product.getCategoryId());
+      String description = product.getDescription() == null ? ""
+          : product.getDescription().replaceAll("<[^>]*>", "").trim();
+      if (!description.isEmpty()) {
+        reference.append(" / 상품 설명: ").append(description);
+      }
+      PetCareGuide.Entry entry = PetCareGuide.of(productId);
+      if (entry != null) {
+        reference.append(" / 특징: ").append(entry.traits).append(" / 키우는 법: ").append(entry.care);
+      }
+    }
+    return reference.toString();
+  }
+
+  /** 질문에 이름이 나온 상품 (한국어/영어, API 호출 없음). */
+  private List<ProductMatch> findNamedProducts(String question) {
+    Map<String, Product> products = new LinkedHashMap<>();
+    Map<String, String> names = new LinkedHashMap<>();
+    for (Product product : productEmbeddingMapper.getAllProducts()) {
+      products.put(product.getProductId(), product);
+      names.put(product.getProductId(), product.getName());
+    }
+    List<ProductMatch> matches = new ArrayList<>();
+    for (String productId : KoreanProductNames.findMentioned(question, names)) {
+      Product product = products.get(productId);
+      ProductMatch match = new ProductMatch();
+      match.setProductId(productId);
+      match.setCategoryId(product.getCategoryId());
+      match.setName(product.getName());
+      match.setSimilarity(1.0);
+      matches.add(match);
+    }
+    return matches;
   }
 
   /**

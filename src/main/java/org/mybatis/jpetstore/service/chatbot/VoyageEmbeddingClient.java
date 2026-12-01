@@ -36,6 +36,9 @@ import org.springframework.stereotype.Service;
  * Voyage AI 임베딩 API 클라이언트 (기본 모델 voyage-4-lite).
  * <p>
  * 환경변수: VOYAGE_API_KEY (필수), VOYAGE_MODEL (선택, 기본 voyage-4-lite).
+ * <p>
+ * 환경변수가 없으면 시스템 속성 jpetstore.envFile 이 가리키는 .env 에서 VOYAGE_API_KEY 를 읽는다. pom 의 tomcat9 프로필이 프로젝트 폴더의 .env 경로를 넘겨 주므로
+ * ./mvnw cargo:run -P tomcat9 만으로도 키가 들어간다. 환경변수가 항상 우선이다 (Docker 등).
  */
 @Service
 public class VoyageEmbeddingClient implements EmbeddingClient {
@@ -52,7 +55,8 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
 
   public VoyageEmbeddingClient(@Value("${VOYAGE_API_KEY:}") String apiKey,
       @Value("${VOYAGE_MODEL:voyage-4-lite}") String model) {
-    this.apiKey = apiKey;
+    this.apiKey = apiKey != null && !apiKey.isBlank() ? apiKey
+        : DotEnvFile.read(System.getProperty(DotEnvFile.PATH_PROPERTY), "VOYAGE_API_KEY");
     this.model = model;
     this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
   }
@@ -70,7 +74,7 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
   @Override
   public List<float[]> embed(List<String> texts, InputType inputType) {
     if (!isAvailable()) {
-      throw new ChatbotUnavailableException("VOYAGE_API_KEY 환경변수가 설정되지 않았습니다.");
+      throw new ChatbotUnavailableException("VOYAGE_API_KEY 환경변수(또는 .env)가 설정되지 않았습니다.");
     }
     try {
       Map<String, Object> body = new LinkedHashMap<>();
@@ -84,6 +88,9 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
           .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body))).build();
 
       HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode() == 429) {
+        throw new ChatbotRateLimitedException("Voyage API 호출 한도 초과 (HTTP 429)");
+      }
       if (response.statusCode() != 200) {
         throw new ChatbotUnavailableException("Voyage API 오류 (HTTP " + response.statusCode() + ")");
       }

@@ -32,7 +32,7 @@
 
 </div>
 
-<%-- AI 챗봇 위젯 (상품 상담 / 입양 전 퀴즈 / 구매자 후기 Q&A) --%>
+<%-- AI 챗봇 위젯 (상품 상담 / 퀴즈 안내 / 구매자 후기 Q&A / 키우는 법·먹이·특징·병) --%>
 <%-- Pretendard: Korean-readable web font for the chatbot (falls back to system Korean fonts) --%>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <%-- ?v= : deploy-time version so browsers don't keep a stale cached copy (see AssetVersionListener) --%>

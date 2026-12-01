@@ -240,3 +240,39 @@
   display: inline-block;
   margin-top: 4px;
 }
+
+/* 답변 아래 링크 (퀴즈 페이지, 정보 출처) */
+#jps-chatbot .cb-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+#jps-chatbot .cb-link.cb-source {
+  font-size: 12px;
+  font-weight: 400;
+  color: #555;
+}
+
+/* 답변 아래 버튼 ([푸들 키우는 법·특징 보기]) */
+#jps-chatbot .cb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#jps-chatbot .cb-action {
+  padding: 5px 10px;
+  border: 1px solid #2e7d32;
+  border-radius: 14px;
+  background: #fff;
+  color: #2e7d32;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+#jps-chatbot .cb-action:hover {
+  background: #e8f5e9;
+}

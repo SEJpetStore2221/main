@@ -15,28 +15,29 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
 /**
- * [입양 전 퀴즈] 기능 자리. 챗봇의 "입양 전 퀴즈" 탭과 /chatbot/quiz 가 이 서비스를 호출한다.
- * <p>
- * TODO 구현 아이디어:
- * <ul>
- * <li>start(): 질문 목록(주거 형태, 하루 돌봄 가능 시간, 알레르기, 예산 등) 반환</li>
- * <li>submit(answers): 점수/조건으로 입양 준비도 판정 + 어울리는 동물을 {@link ChatbotService} 벡터 검색으로 추천</li>
- * </ul>
+ * 챗봇에서 "퀴즈"를 물으면 안내하는 곳. 실제 퀴즈는 팀원이 만든 /quiz (QuizController) 에 있다: 장바구니에 담은 동물마다 3문제씩 나오고, 통과해야 결제할 수 있다.
  */
 @Service
 public class AdoptionQuizService {
 
+  static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!";
+
   public ChatReply start() {
-    return ChatReply.comingSoon("입양 전 퀴즈는 준비 중이에요. 곧 생활 환경에 맞는 반려동물을 찾아드릴게요!");
+    return guide();
   }
 
   public ChatReply submit(Map<String, Object> answers) {
-    return ChatReply.comingSoon("입양 전 퀴즈 채점 기능은 준비 중이에요.");
+    return guide();
+  }
+
+  private static ChatReply guide() {
+    return new ChatReply("ok", QUIZ_GUIDE, null, null, List.of(new ChatLink("퀴즈 풀러 가기 →", "/quiz")));
   }
 
 }

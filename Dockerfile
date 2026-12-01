@@ -14,8 +14,15 @@
 #    limitations under the License.
 #
 
-FROM openjdk:25
-COPY . /usr/src/myapp
+# 1단계: WAR 빌드
+# 테스트는 Testcontainers(도커 필요)라 이미지 빌드 중에는 돌릴 수 없으므로 건너뛴다. 테스트는 호스트에서 ./mvnw test
+FROM eclipse-temurin:17-jdk AS build
 WORKDIR /usr/src/myapp
-RUN ./mvnw clean package
-CMD ./mvnw cargo:run -P tomcat9
+COPY . .
+RUN ./mvnw -B package -DskipTests -Dlicense.skip=true
+
+# 2단계: Tomcat 9 (javax.servlet 4.0) 에 배포. http://localhost:8080/jpetstore
+FROM tomcat:9.0-jdk17-temurin
+RUN rm -rf /usr/local/tomcat/webapps/*
+COPY --from=build /usr/src/myapp/target/jpetstore.war /usr/local/tomcat/webapps/jpetstore.war
+EXPOSE 8080

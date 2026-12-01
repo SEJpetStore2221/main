@@ -22,15 +22,20 @@ import java.util.Map;
 
 import javax.servlet.http.HttpSession;
 
+import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.CartItem;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.chatbot.AdoptionQuizService;
+import org.mybatis.jpetstore.service.chatbot.ChatInputGuard;
 import org.mybatis.jpetstore.service.chatbot.ChatIntentClassifier;
 import org.mybatis.jpetstore.service.chatbot.ChatReply;
+import org.mybatis.jpetstore.service.chatbot.ChatbotRateLimitedException;
 import org.mybatis.jpetstore.service.chatbot.ChatbotService;
 import org.mybatis.jpetstore.service.chatbot.ChatbotUnavailableException;
+import org.mybatis.jpetstore.service.chatbot.MyAccountAnswerService;
+import org.mybatis.jpetstore.service.chatbot.PetCareService;
 import org.mybatis.jpetstore.service.chatbot.ReviewQuestionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,10 +54,12 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  * <li>POST /chatbot/chat {"message","productId"} : 챗봇 화면이 쓰는 단일 창구. 질문 내용으로 기능을 골라 보낸다
  * ({@link ChatIntentClassifier})</li>
- * <li>GET /chatbot/quiz, POST /chatbot/quiz {answers} : 입양 전 퀴즈 (준비 중)</li>
+ * <li>GET /chatbot/quiz, POST /chatbot/quiz : 퀴즈 안내 (장바구니 결제 시 동물별 3문제, /quiz 링크)</li>
  * <li>POST /chatbot/review {"productId","message"} : 구매자 후기 질문 (준비 중)</li>
+ * <li>"내 주문 내역", "내 정보" 질문은 세션에 로그인된 본인의 정보로만 답한다 ({@link MyAccountAnswerService})</li>
  * <li>POST /chatbot/cart {"itemId"} : 챗봇의 [장바구니 담기] 버튼. 세션 장바구니(CartController 와 같은 "cart")에 실제로 담는다</li>
  * </ul>
+ * 질문은 먼저 {@link ChatInputGuard} 로 검사한다 (프롬프트 인젝션, 민감 정보 요구, 코드 주입, 너무 긴 질문, 너무 잦은 요청).
  */
 @RestController
 @RequestMapping("/chatbot")
@@ -65,31 +72,74 @@ public class ChatbotController {
   private final ReviewQuestionService reviewQuestionService;
   private final ChatIntentClassifier intentClassifier;
   private final CatalogService catalogService;
+  private final PetCareService petCareService;
+  private final ChatInputGuard inputGuard;
+  private final MyAccountAnswerService myAccountAnswerService;
 
   public ChatbotController(ChatbotService chatbotService, AdoptionQuizService adoptionQuizService,
-      ReviewQuestionService reviewQuestionService, ChatIntentClassifier intentClassifier,
-      CatalogService catalogService) {
+      ReviewQuestionService reviewQuestionService, ChatIntentClassifier intentClassifier, CatalogService catalogService,
+      PetCareService petCareService, ChatInputGuard inputGuard, MyAccountAnswerService myAccountAnswerService) {
     this.chatbotService = chatbotService;
     this.adoptionQuizService = adoptionQuizService;
     this.reviewQuestionService = reviewQuestionService;
     this.intentClassifier = intentClassifier;
     this.catalogService = catalogService;
+    this.petCareService = petCareService;
+    this.inputGuard = inputGuard;
+    this.myAccountAnswerService = myAccountAnswerService;
   }
 
   /** productId: 사용자가 보고 있는 상품 페이지 (없으면 null). 후기 질문의 대상이 된다. */
   @PostMapping("/chat")
-  public ChatReply chat(@RequestBody Map<String, String> request) {
+  public ResponseEntity<ChatReply> chat(@RequestBody Map<String, String> request, HttpSession session) {
     String message = request.get("message");
+    ResponseEntity<ChatReply> rejected = screen(message, session);
+    if (rejected != null) {
+      return rejected;
+    }
+    String productId = request.get("productId");
     switch (intentClassifier.classify(message)) {
       case QUIZ:
-        return adoptionQuizService.start();
+        return ResponseEntity.ok(adoptionQuizService.start());
       case REVIEW:
-        return reviewQuestionService.ask(request.get("productId"), message);
+        return ResponseEntity.ok(reviewQuestionService.ask(productId, message));
       case PRICE_STOCK:
-        return chatbotService.answerPriceAndStock(message, request.get("productId"));
+        return ResponseEntity.ok(chatbotService.answerPriceAndStock(message, productId));
+      case MY_ACCOUNT:
+        // 대상은 세션에 로그인된 본인뿐이다 (요청 값으로 다른 사용자를 지정할 수 없다)
+        return ResponseEntity.ok(myAccountAnswerService.answer(message, signedInAccount(session)));
+      case CARE:
+        ChatReply care = petCareService.answer(message, productId);
+        return ResponseEntity.ok(care != null ? care : chatbotService.answer(message));
       default:
-        return chatbotService.answer(message);
+        return ResponseEntity.ok(chatbotService.answer(message));
     }
+  }
+
+  /** 로그인한 사용자 (로그인하지 않았으면 null). */
+  static Account signedInAccount(HttpSession session) {
+    Object bean = session.getAttribute("accountBean");
+    if (bean instanceof AccountController.AccountSession) {
+      AccountController.AccountSession accountSession = (AccountController.AccountSession) bean;
+      return accountSession.isAuthenticated() ? accountSession.getAccount() : null;
+    }
+    return null;
+  }
+
+  /** 막아야 하는 질문이면 거절 응답, 아니면 null. 막힌 질문은 로그에 앞부분만 남긴다. */
+  private ResponseEntity<ChatReply> screen(String message, HttpSession session) {
+    if (!inputGuard.allowRequest(session)) {
+      return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(ChatReply.blocked(ChatInputGuard.TOO_MANY_REPLY));
+    }
+    String reason = inputGuard.check(message);
+    if (reason == null) {
+      return null;
+    }
+    // 줄바꿈을 지워 로그 위조(가짜 로그 줄 끼워 넣기)를 막는다
+    String excerpt = (message.length() > 80 ? message.substring(0, 80) + "..." : message).replaceAll("[\\r\\n\\t]",
+        " ");
+    log.warn("Chatbot input blocked: {}", excerpt);
+    return ResponseEntity.badRequest().body(ChatReply.blocked(reason));
   }
 
   @GetMapping("/quiz")
@@ -103,8 +153,12 @@ public class ChatbotController {
   }
 
   @PostMapping("/review")
-  public ChatReply askReview(@RequestBody Map<String, String> request) {
-    return reviewQuestionService.ask(request.get("productId"), request.get("message"));
+  public ResponseEntity<ChatReply> askReview(@RequestBody Map<String, String> request, HttpSession session) {
+    ResponseEntity<ChatReply> rejected = screen(request.get("message"), session);
+    if (rejected != null) {
+      return rejected;
+    }
+    return ResponseEntity.ok(reviewQuestionService.ask(request.get("productId"), request.get("message")));
   }
 
   /**
@@ -166,6 +220,14 @@ public class ChatbotController {
     body.put("reply", reply);
     body.put("cartQuantity", cart == null ? 0 : totalQuantity(cart));
     return ResponseEntity.status(status).body(body);
+  }
+
+  /** AI API 분당 호출 한도. {@link #handleUnavailable} 보다 구체적인 예외라 이쪽이 먼저 잡는다. */
+  @ExceptionHandler(ChatbotRateLimitedException.class)
+  @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+  public Map<String, String> handleRateLimited(ChatbotRateLimitedException e) {
+    log.warn("Chatbot rate limited: {}", e.getMessage());
+    return Collections.singletonMap("reply", ChatInputGuard.TOO_MANY_REPLY);
   }
 
   @ExceptionHandler(ChatbotUnavailableException.class)

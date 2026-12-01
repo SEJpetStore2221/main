@@ -41,7 +41,7 @@ class ChatbotControllerCartTest {
   @BeforeEach
   void setUp() {
     catalogService = mock(CatalogService.class);
-    controller = new ChatbotController(null, null, null, null, catalogService);
+    controller = new ChatbotController(null, null, null, null, catalogService, null, null, null);
     session = new MockHttpSession();
   }
 

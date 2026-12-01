@@ -17,7 +17,7 @@
  * AI 챗봇 위젯. common/IncludeBottom.jsp 에서 모든 페이지에 포함된다.
  *
  * 대화창 하나만 있다. 모든 질문은 POST /chatbot/chat 으로 보내고,
- * 서버(ChatIntentClassifier)가 질문 내용을 보고 상품 상담 / 입양 전 퀴즈 / 구매자 후기 질문 중 하나로 보낸다.
+ * 서버(ChatIntentClassifier)가 질문 내용을 보고 상품 상담 / 퀴즈 안내 / 구매자 후기 질문 / 가격·남은 수량 / 키우는 법·먹이·특징·병 중 하나로 보낸다.
  * 후기/가격 질문 대상이 되도록 현재 보고 있는 상품 페이지의 productId 를 함께 보낸다.
  * 가격/남은 수량 질문이면 품목마다 [장바구니 담기] 버튼을 그리고, 누르면 POST /chatbot/cart 로 실제 장바구니(세션)에 담는다.
  *
@@ -102,9 +102,27 @@
       } catch (e) {
         data = null;
       }
+      if (!data || typeof data.reply !== 'string') {
+        // 서버가 JSON 답을 주지 못한 경우 (꺼짐/재시작 중, 네트워크 끊김 등): 상태 코드로 이유를 알려준다
+        data = { reply: errorText(xhr.status) };
+      }
       callback(xhr.status >= 200 && xhr.status < 300, data);
     };
     xhr.send(body ? JSON.stringify(body) : null);
+  }
+
+  /** JSON 답이 없을 때 보여줄 안내. */
+  function errorText(status) {
+    if (status === 429) {
+      return '질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.';
+    }
+    if (status === 0) {
+      return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 질문해 주세요.';
+    }
+    if (status === 404 || status === 502 || status === 503 || status === 504) {
+      return '챗봇 서버가 잠시 응답하지 않아요 (재시작 중일 수 있어요). 잠시 후 다시 질문해 주세요.';
+    }
+    return '응답을 받지 못했어요 (오류 ' + status + '). 잠시 후 다시 시도해 주세요.';
   }
 
   /** 현재 상품 페이지라면 productId 를 넘겨 후기 질문 대상을 정한다. */
@@ -192,7 +210,56 @@
       container.appendChild(row);
     }
 
-    /** 화면에만 그린다 (인사말, 저장된 대화 복원용). m = {role, text, products, items, cartLink} */
+    /** 답변 아래 링크. "/..." 는 이 사이트 주소, 그 밖에는 https 외부 주소(출처)만 새 탭으로 연다. 다른 형식(javascript: 등)은 그리지 않는다. */
+    function renderLinks(msg, links) {
+      var box = null;
+      for (var i = 0; i < links.length; i++) {
+        var l = links[i];
+        var url = l && typeof l.url === 'string' ? l.url : '';
+        var href;
+        if (/^\/(?!\/)/.test(url)) {
+          href = contextPath + url;
+        } else if (/^https:\/\//i.test(url)) {
+          href = url;
+        } else {
+          continue;
+        }
+        if (!box) {
+          box = el('div', 'cb-links');
+          msg.appendChild(box);
+        }
+        var a = el('a', /^https:/i.test(href) ? 'cb-link cb-source' : 'cb-link', l.label);
+        a.href = href;
+        if (/^https:/i.test(href)) {
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+        }
+        box.appendChild(a);
+      }
+    }
+
+    /** 답변 아래 버튼 (예: [푸들 키우는 법·특징 보기]). 누르면 버튼의 질문을 사용자가 입력한 것처럼 보낸다. */
+    function renderActions(msg, actions) {
+      var box = el('div', 'cb-actions');
+      for (var i = 0; i < actions.length; i++) {
+        (function (action) {
+          if (!action || typeof action.message !== 'string' || !action.message) {
+            return;
+          }
+          var button = el('button', 'cb-action', action.label || action.message);
+          button.type = 'button';
+          button.onclick = function () {
+            ask(action.message);
+          };
+          box.appendChild(button);
+        })(actions[i]);
+      }
+      if (box.childNodes.length) {
+        msg.appendChild(box);
+      }
+    }
+
+    /** 화면에만 그린다 (인사말, 저장된 대화 복원용). m = {role, text, products, items, links, actions, cartLink} */
     function renderMessage(m) {
       var msg = el('div', 'cb-msg ' + m.role, m.text);
       var products = m.products;
@@ -213,6 +280,12 @@
         }
         msg.appendChild(items);
       }
+      if (m.links && m.links.length) {
+        renderLinks(msg, m.links);
+      }
+      if (m.actions && m.actions.length) {
+        renderActions(msg, m.actions);
+      }
       if (m.cartLink) {
         var cart = el('a', 'cb-cart-link', '장바구니 보기 →');
         cart.href = contextPath + '/cart';
@@ -227,7 +300,7 @@
     function addMessage(m) {
       renderMessage(m);
       state.history.push({ role: m.role, text: m.text, products: m.products || null, items: m.items || null,
-        cartLink: m.cartLink === true });
+        links: m.links || null, actions: m.actions || null, cartLink: m.cartLink === true });
       if (state.history.length > MAX_HISTORY) {
         state.history.splice(0, state.history.length - MAX_HISTORY);
       }
@@ -237,28 +310,36 @@
     function handleReply(ok, data) {
       var text = data && data.reply ? data.reply : '응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.';
       addMessage({ role: ok ? 'bot' : 'error', text: text, products: ok && data ? data.products : null,
-        items: ok && data ? data.items : null });
+        items: ok && data ? data.items : null, links: ok && data ? data.links : null,
+        actions: ok && data ? data.actions : null });
     }
 
     function scrollToBottom() {
       list.scrollTop = list.scrollHeight;
     }
 
-    // TODO 퀴즈 구현 후: 답변에 문항/선택지가 오면 선택지 버튼으로 렌더링
-    form.onsubmit = function (event) {
-      event.preventDefault();
-      var text = input.value.replace(/^\s+|\s+$/g, '');
-      if (!text) {
+    /** 질문 하나를 보낸다 (입력창, 답변 아래 버튼 공용). 답을 기다리는 동안에는 새 질문을 받지 않는다. */
+    function ask(text) {
+      if (!text || send.disabled) {
         return;
       }
       addMessage({ role: 'user', text: text });
-      input.value = '';
       send.disabled = true;
       request('POST', '/chatbot/chat', { message: text, productId: currentProductId() }, function (ok, data) {
         handleReply(ok, data);
         send.disabled = false;
         input.focus();
       });
+    }
+
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var text = input.value.replace(/^\s+|\s+$/g, '');
+      if (!text || send.disabled) {
+        return;
+      }
+      input.value = '';
+      ask(text);
     };
 
     // ---- 열기/닫기 ----
@@ -313,7 +394,7 @@
     // ---- 초기 화면 ----
     renderMessage({ role: 'bot', text: '안녕하세요! JPetStore AI 상담봇이에요. 🦜\n'
       + '원하는 반려동물의 특징을 말해 주시면 어울리는 상품을 찾아드릴게요.\n'
-      + '"푸들 가격 얼마야?", "입양 전 퀴즈 해볼래", "이 상품 후기 알려줘"처럼 물어보셔도 돼요.' });
+      + '"푸들 가격 얼마야?", "골든 리트리버 잘 걸리는 병은?", "퀴즈는 어떻게 풀어?"처럼 물어보셔도 돼요.' });
     for (var i = 0; i < state.history.length; i++) {
       renderMessage(state.history[i]);
     }

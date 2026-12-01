@@ -187,6 +187,13 @@
       <version>2.21.5</version>
     </dependency>
 
+    <!-- 챗봇 답변 문장 생성 (Claude Haiku 5.5). 키는 ANTHROPIC_API_KEY 환경변수 또는 .env -->
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>3.3.0</version>
+    </dependency>
+
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
@@ -349,7 +356,8 @@
         <tomcat.version>9.0.120</tomcat.version>
         <cargo.maven.containerId>tomcat${tomcat.major-version}x</cargo.maven.containerId>
         <cargo.maven.containerUrl>https://repo1.maven.org/maven2/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip</cargo.maven.containerUrl>
-        <cargo.jvmargs>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED</cargo.jvmargs>
+        <!-- jpetstore.envFile: 챗봇이 VOYAGE_API_KEY 환경변수가 없을 때 읽는 .env 위치 (키 값이 아니라 경로만 넘긴다) -->
+        <cargo.jvmargs>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED -Djpetstore.envFile=${project.basedir}/.env</cargo.jvmargs>
       </properties>
       <build>
         <plugins>
