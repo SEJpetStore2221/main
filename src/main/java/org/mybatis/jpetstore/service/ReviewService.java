@@ -17,6 +17,7 @@ package org.mybatis.jpetstore.service;
 
 import java.util.List;
 
+import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.mapper.ReviewMapper;
 import org.springframework.stereotype.Service;
@@ -26,9 +27,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewService {
 
   private final ReviewMapper reviewMapper;
+  private final QuizService quizService;
 
-  public ReviewService(ReviewMapper reviewMapper) {
+  public ReviewService(ReviewMapper reviewMapper, QuizService quizService) {
     this.reviewMapper = reviewMapper;
+    this.quizService = quizService;
   }
 
   public List<Review> getReviewListByProduct(String productId) {
@@ -37,6 +40,15 @@ public class ReviewService {
 
   public Double getAverageStarByProduct(String productId) {
     return reviewMapper.getAverageStarByProduct(productId);
+  }
+
+  public boolean hasPurchased(String userId, String productId) {
+    for (PurchasedAnimal animal : quizService.getPurchasedAnimalList(userId)) {
+      if (animal.getProductId().equals(productId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Transactional
@@ -53,7 +65,19 @@ public class ReviewService {
       throw new IllegalArgumentException("내용은 255자 이하여야합니다.");
     }
 
+    if (!hasPurchased(review.getUserId(), review.getProductId())) {
+      throw new IllegalArgumentException("리뷰는 구매자만 작성할 수 있습니다.");
+    }
+
+    if (reviewMapper.countReviewsByUser(review.getUserId(), review.getProductId()) > 0) {
+      throw new IllegalArgumentException("이미 이 상품에 리뷰를 작성했어요.");
+    }
+
     reviewMapper.insertReview(review);
+  }
+
+  public boolean canWriteReview(String userId, String productId) {
+    return hasPurchased(userId, productId) && reviewMapper.countReviewsByUser(userId, productId) == 0;
   }
 
   @Transactional

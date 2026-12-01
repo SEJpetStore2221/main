@@ -195,6 +195,7 @@ create table review (
     constraint pk_review primary key (reviewid),
     constraint fk_review_1 foreign key (productid) references product (productid),
     constraint fk_review_2 foreign key (userid) references account (userid),
+    constraint uk_review_product_user unique (productid, userid),
     constraint ck_review_star check (star between 1 and 5)
 );
 

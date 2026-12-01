@@ -52,6 +52,12 @@
     WHERE REVIEWID = #{value}
   </select>
 
+  <select id="countReviewsByUser" resultType="int">
+    SELECT COUNT(*)
+    FROM REVIEW
+    WHERE USERID = #{userId} AND PRODUCTID = #{productId}
+  </select>
+
   <insert id="insertReview" parameterType="Review">
     INSERT INTO REVIEW (PRODUCTID, USERID, STAR, CONTENT)
     VALUES (#{productId}, #{userId}, #{star}, #{content})

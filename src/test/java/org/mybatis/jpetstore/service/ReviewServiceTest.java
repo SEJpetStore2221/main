@@ -15,18 +15,24 @@
  */
 package org.mybatis.jpetstore.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.mapper.ReviewMapper;
 
@@ -36,16 +42,52 @@ class ReviewServiceTest {
   @Mock
   private ReviewMapper reviewMapper;
 
+  @Mock
+  private QuizService quizService;
+
   @InjectMocks
   private ReviewService reviewService;
 
   @Test
   void addReview() {
+    purchased("j2ee", "FI-SW-01");
     Review review = review("j2ee", 5, "건강하게 잘 자라요.");
 
     reviewService.addReview(review);
 
     verify(reviewMapper).insertReview(review);
+  }
+
+  @Test
+  void addReviewRejectsUserWhoDidNotBuy() {
+    purchased("j2ee", "K9-BD-01");
+
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 5, "안 샀지만 씀")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).insertReview(any());
+  }
+
+  @Test
+  void addReviewRejectsSecondReviewOnSameProduct() {
+    purchased("j2ee", "FI-SW-01");
+    when(reviewMapper.countReviewsByUser("j2ee", "FI-SW-01")).thenReturn(1);
+
+    assertThatThrownBy(() -> reviewService.addReview(review("j2ee", 5, "두 번째 리뷰")))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    verify(reviewMapper, never()).insertReview(any());
+  }
+
+  @Test
+  void canWriteReviewOnlyWhenPurchasedAndNotYetReviewed() {
+    purchased("j2ee", "FI-SW-01");
+    when(reviewMapper.countReviewsByUser("j2ee", "FI-SW-01")).thenReturn(0, 1);
+
+    assertThat(reviewService.canWriteReview("j2ee", "FI-SW-01")).isTrue();
+    assertThat(reviewService.canWriteReview("j2ee", "FI-SW-01")).isFalse();
+    assertThat(reviewService.canWriteReview("j2ee", "K9-BD-01")).isFalse();
+    verify(reviewMapper, never()).countReviewsByUser(anyString(), eq("K9-BD-01"));
   }
 
   @Test
@@ -112,6 +154,13 @@ class ReviewServiceTest {
     review.setStar(star);
     review.setContent(content);
     return review;
+  }
+
+  /** The user's purchased-animal list contains only the given product. */
+  private void purchased(String userId, String productId) {
+    PurchasedAnimal animal = new PurchasedAnimal();
+    animal.setProductId(productId);
+    when(quizService.getPurchasedAnimalList(userId)).thenReturn(List.of(animal));
   }
 
 }
