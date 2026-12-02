@@ -15,9 +15,13 @@
  */
 package org.mybatis.jpetstore.service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -45,12 +49,18 @@ public class ReviewQuizGenerationService {
   private final ReviewMapper reviewMapper;
   private final ReviewQuizWriter writer;
   private final ReviewQuizCandidateService candidateService;
+  private final Random random = new Random();
 
   public ReviewQuizGenerationService(ReviewMapper reviewMapper, ReviewQuizWriter writer,
       ReviewQuizCandidateService candidateService) {
     this.reviewMapper = reviewMapper;
     this.writer = writer;
     this.candidateService = candidateService;
+  }
+
+  /** Whether Claude is configured (ANTHROPIC_API_KEY). Without it {@link #generate()} writes nothing. */
+  public boolean isAvailable() {
+    return writer.isAvailable();
   }
 
   /**
@@ -80,7 +90,8 @@ public class ReviewQuizGenerationService {
       return false;
     }
     try {
-      candidateService.submit(UUID.randomUUID().toString(), toCandidate(productId, draft.get()), usedIds);
+      candidateService.submit(UUID.randomUUID().toString(), toCandidate(productId, shuffleChoices(draft.get(), random)),
+          usedIds);
       return true;
     } catch (IllegalArgumentException e) {
       log.warn("Quiz candidate for {} was rejected: {}", productId, e.getMessage());
@@ -118,6 +129,23 @@ public class ReviewQuizGenerationService {
     candidate.setAnswer(draft.answer());
     candidate.setExplanation(draft.explanation());
     return candidate;
+  }
+
+  /**
+   * Puts the choices in a random order and moves the answer number with them, so the correct choice is not always in
+   * the same place. A draft with an answer outside 1~4 is returned as is; submit rejects it later.
+   */
+  static QuizDraft shuffleChoices(QuizDraft draft, Random random) {
+    if (draft.answer() < 1 || draft.answer() > 4) {
+      return draft;
+    }
+    List<String> choices = Arrays.asList(draft.choice1(), draft.choice2(), draft.choice3(), draft.choice4());
+    List<Integer> order = new ArrayList<>(List.of(0, 1, 2, 3));
+    Collections.shuffle(order, random);
+    int answer = order.indexOf(draft.answer() - 1) + 1;
+
+    return new QuizDraft(draft.question(), choices.get(order.get(0)), choices.get(order.get(1)),
+        choices.get(order.get(2)), choices.get(order.get(3)), answer, draft.explanation(), draft.usedReviewIds());
   }
 
 }

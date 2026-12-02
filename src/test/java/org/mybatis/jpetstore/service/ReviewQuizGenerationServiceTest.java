@@ -27,8 +27,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,7 +72,8 @@ class ReviewQuizGenerationServiceTest {
     verify(candidateService).submit(anyString(), candidate.capture(), eq(List.of(1, 2)));
     assertThat(candidate.getValue().getProductId()).isEqualTo("FI-SW-01");
     assertThat(candidate.getValue().getQuestion()).isEqualTo("엔젤피시의 수질 관리로 알맞은 것은?");
-    assertThat(candidate.getValue().getAnswer()).isEqualTo(2);
+    // choices are shuffled, but the answer number must still point at the correct choice
+    assertThat(candidate.getValue().getChoices().get(candidate.getValue().getAnswer() - 1)).isEqualTo("정기적으로 수질을 확인한다");
   }
 
   @Test
@@ -164,6 +168,47 @@ class ReviewQuizGenerationServiceTest {
     assertThat(candidate.getChoice4()).isEqualTo("물을 갈지 않는다");
     assertThat(candidate.getAnswer()).isEqualTo(2);
     assertThat(candidate.getExplanation()).isEqualTo("후기에서 수질 관리가 까다롭다는 의견이 많았어요.");
+  }
+
+  @Test
+  void isAvailableFollowsTheWriter() {
+    when(writer.isAvailable()).thenReturn(false);
+
+    assertThat(service.isAvailable()).isFalse();
+  }
+
+  @Test
+  void shuffleChoicesKeepsTheCorrectChoiceAndAllChoices() {
+    QuizDraft draft = draft(List.of(1));
+
+    for (int seed = 0; seed < 20; seed++) {
+      QuizDraft shuffled = ReviewQuizGenerationService.shuffleChoices(draft, new Random(seed));
+
+      List<String> choices = List.of(shuffled.choice1(), shuffled.choice2(), shuffled.choice3(), shuffled.choice4());
+      assertThat(choices).containsExactlyInAnyOrder("수돗물을 바로 넣는다", "정기적으로 수질을 확인한다", "먹이를 많이 준다", "물을 갈지 않는다");
+      assertThat(choices.get(shuffled.answer() - 1)).isEqualTo("정기적으로 수질을 확인한다");
+      assertThat(shuffled.question()).isEqualTo(draft.question());
+      assertThat(shuffled.explanation()).isEqualTo(draft.explanation());
+      assertThat(shuffled.usedReviewIds()).isEqualTo(draft.usedReviewIds());
+    }
+  }
+
+  @Test
+  void shuffleChoicesSpreadsTheAnswerOverAllPositions() {
+    Set<Integer> positions = new HashSet<>();
+    Random random = new Random(42);
+    for (int i = 0; i < 200; i++) {
+      positions.add(ReviewQuizGenerationService.shuffleChoices(draft(List.of(1)), random).answer());
+    }
+
+    assertThat(positions).containsExactlyInAnyOrder(1, 2, 3, 4);
+  }
+
+  @Test
+  void shuffleChoicesLeavesAnInvalidAnswerForSubmitToReject() {
+    QuizDraft broken = new QuizDraft("q", "a", "b", "c", "d", 5, "e", List.of(1));
+
+    assertThat(ReviewQuizGenerationService.shuffleChoices(broken, new Random(1))).isSameAs(broken);
   }
 
   private static QuizDraft draft(List<Integer> usedReviewIds) {
