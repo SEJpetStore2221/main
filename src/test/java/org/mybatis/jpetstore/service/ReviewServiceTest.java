@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -80,14 +81,27 @@ class ReviewServiceTest {
   }
 
   @Test
-  void canWriteReviewOnlyWhenPurchasedAndNotYetReviewed() {
+  void writeStateIsGuestWithoutCheckingAnything() {
+    assertThat(reviewService.getWriteState(null, "FI-SW-01")).isEqualTo(ReviewService.WriteState.GUEST);
+
+    verifyNoInteractions(quizService, reviewMapper);
+  }
+
+  @Test
+  void writeStateIsNotPurchasedForUserWhoDidNotBuy() {
+    purchased("j2ee", "K9-BD-01");
+
+    assertThat(reviewService.getWriteState("j2ee", "FI-SW-01")).isEqualTo(ReviewService.WriteState.NOT_PURCHASED);
+    verify(reviewMapper, never()).countReviewsByUser(anyString(), eq("FI-SW-01"));
+  }
+
+  @Test
+  void writeStateSeparatesBuyersWhoAlreadyReviewed() {
     purchased("j2ee", "FI-SW-01");
     when(reviewMapper.countReviewsByUser("j2ee", "FI-SW-01")).thenReturn(0, 1);
 
-    assertThat(reviewService.canWriteReview("j2ee", "FI-SW-01")).isTrue();
-    assertThat(reviewService.canWriteReview("j2ee", "FI-SW-01")).isFalse();
-    assertThat(reviewService.canWriteReview("j2ee", "K9-BD-01")).isFalse();
-    verify(reviewMapper, never()).countReviewsByUser(anyString(), eq("K9-BD-01"));
+    assertThat(reviewService.getWriteState("j2ee", "FI-SW-01")).isEqualTo(ReviewService.WriteState.CAN_WRITE);
+    assertThat(reviewService.getWriteState("j2ee", "FI-SW-01")).isEqualTo(ReviewService.WriteState.ALREADY_REVIEWED);
   }
 
   @Test

@@ -76,8 +76,32 @@ public class ReviewService {
     reviewMapper.insertReview(review);
   }
 
-  public boolean canWriteReview(String userId, String productId) {
-    return hasPurchased(userId, productId) && reviewMapper.countReviewsByUser(userId, productId) == 0;
+  /** What the "write a review" area of a product page shows. */
+  public enum WriteState {
+    /** Not signed in. */
+    GUEST,
+    /** Signed in but has not bought this product. */
+    NOT_PURCHASED,
+    /** Bought it and already wrote a review. */
+    ALREADY_REVIEWED,
+    /** Bought it and can write a review. */
+    CAN_WRITE
+  }
+
+  /**
+   * Same rules as {@link #addReview}: only buyers, one review per product.
+   *
+   * @param userId
+   *          the signed-in user, or null for a guest
+   */
+  public WriteState getWriteState(String userId, String productId) {
+    if (userId == null) {
+      return WriteState.GUEST;
+    }
+    if (!hasPurchased(userId, productId)) {
+      return WriteState.NOT_PURCHASED;
+    }
+    return reviewMapper.countReviewsByUser(userId, productId) > 0 ? WriteState.ALREADY_REVIEWED : WriteState.CAN_WRITE;
   }
 
   @Transactional

@@ -81,9 +81,9 @@
         </c:otherwise>
     </c:choose>
 
+    <h3 id="review-form">리뷰 쓰기</h3>
     <c:choose>
-        <c:when test="${canWriteReview}">
-            <h3>리뷰 쓰기</h3>
+        <c:when test="${reviewWriteState == 'CAN_WRITE'}">
             <form method="post" action="${pageContext.request.contextPath}/review/add">
                 <input type="hidden" name="productId" value="${product.productId}" />
                 별점:
@@ -100,10 +100,17 @@
                 <button type="submit">리뷰 등록</button>
             </form>
         </c:when>
-        <c:when test="${sessionScope.accountBean.authenticated}">
-            <p>구매한 회원만 리뷰를 쓸 수 있어요.</p>
+        <c:when test="${reviewWriteState == 'ALREADY_REVIEWED'}">
+            <p>이미 이 상품에 리뷰를 작성했어요. 다시 쓰려면 위 목록에서 내 리뷰를 삭제한 뒤 작성해 주세요.</p>
         </c:when>
+        <c:when test="${reviewWriteState == 'NOT_PURCHASED'}">
+            <p>이 동물을 구매한 회원만 리뷰를 쓸 수 있어요. 구매한 뒤 이 화면에서 리뷰를 남겨 주세요.</p>
+        </c:when>
+        <c:otherwise>
+            <p><a href="${pageContext.request.contextPath}/account">로그인</a>하고 이 동물을 구매하면 리뷰를 쓸 수 있어요.</p>
+        </c:otherwise>
     </c:choose>
+
 </div>
 
 <%@ include file="../common/IncludeBottom.jsp"%>
