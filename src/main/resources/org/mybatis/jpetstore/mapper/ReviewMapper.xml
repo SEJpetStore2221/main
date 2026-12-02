@@ -68,4 +68,40 @@
     WHERE REVIEWID = #{value}
   </delete>
 
+  <select id="getUnusedApprovedReviews" resultType="Review">
+    SELECT
+        R.REVIEWID,
+        R.PRODUCTID,
+        R.USERID,
+        R.STAR,
+        R.CONTENT,
+        R.CREATEDAT
+    FROM REVIEW R JOIN REVIEW_MODERATION M
+    ON M.REVIEWID = R.REVIEWID
+    AND M.IS_APPROVED = 1
+    WHERE R.PRODUCTID = #{productId}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM REVIEW_AI_QUIZ_SOURCE S
+      WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
+      )
+    ORDER BY R.CREATEDAT, R.REVIEWID
+    LIMIT #{limit}
+  </select>
+
+  <select id="getProductIdsReadyForQuiz" resultType="String">
+    SELECT R.PRODUCTID
+    FROM REVIEW R JOIN REVIEW_MODERATION M
+    ON M.REVIEWID = R.REVIEWID
+    AND M.IS_APPROVED = 1
+    WHERE NOT EXISTS (
+        SELECT *
+        FROM REVIEW_AI_QUIZ_SOURCE S
+        WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
+    )
+    GROUP BY R.PRODUCTID
+    HAVING COUNT(*) >= #{value}
+    ORDER BY R.PRODUCTID
+  </select>
+
 </mapper>
