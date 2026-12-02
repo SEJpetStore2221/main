@@ -356,8 +356,7 @@
         <tomcat.version>9.0.120</tomcat.version>
         <cargo.maven.containerId>tomcat${tomcat.major-version}x</cargo.maven.containerId>
         <cargo.maven.containerUrl>https://repo1.maven.org/maven2/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip</cargo.maven.containerUrl>
-        <!-- jpetstore.envFile: 챗봇이 VOYAGE_API_KEY 환경변수가 없을 때 읽는 .env 위치 (키 값이 아니라 경로만 넘긴다) -->
-        <cargo.jvmargs>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED -Djpetstore.envFile=${project.basedir}/.env</cargo.jvmargs>
+        <cargo.jvmargs>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED</cargo.jvmargs>
       </properties>
       <build>
         <plugins>
@@ -371,6 +370,11 @@
                 <zipUrlInstaller>
                   <url>${cargo.maven.containerUrl}</url>
                 </zipUrlInstaller>
+                <!-- jpetstore.envFile: 챗봇이 API 키 환경변수가 없을 때 읽는 .env 위치 (키 값이 아니라 경로만 넘긴다).
+                     cargo.jvmargs 는 공백에서 잘리므로, 경로에 공백이 있어도 되도록 systemProperties 로 넘긴다 -->
+                <systemProperties>
+                  <jpetstore.envFile>${project.basedir}/.env</jpetstore.envFile>
+                </systemProperties>
               </container>
             </configuration>
           </plugin>
