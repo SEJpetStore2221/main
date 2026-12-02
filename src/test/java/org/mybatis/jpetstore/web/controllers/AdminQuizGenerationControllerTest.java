@@ -80,7 +80,7 @@ class AdminQuizGenerationControllerTest {
     MvcResult result = mvc.perform(post("/admin/quizzes/generate").session(signedIn("token")).param("csrf", "token"))
         .andExpect(redirectedUrl("/admin/quizzes")).andReturn();
 
-    assertThat(result.getFlashMap().get("moderationMessage")).isEqualTo("후기로 AI 퀴즈 후보 2개를 만들었습니다. 검수해 주세요.");
+    assertThat(result.getFlashMap().get("moderationMessage")).isEqualTo("후기로 AI 퀴즈 후보 2개를 만들었습니다. 검수해주세요.");
   }
 
   @Test
