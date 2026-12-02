@@ -74,7 +74,7 @@ public class AdminController {
     m.addAttribute("monthFrom", today.minusDays(29).toString());
     m.addAttribute("dashboard", dashboard);
     m.addAttribute("adminSection", dashboard ? "dashboard" : "sales");
-    m.addAttribute("adminTitle", dashboard ? "관리자 대시보드" : "매출 통계");
+    m.addAttribute("adminTitle", dashboard ? "관리자 대시보드" : "주문 실적 통계");
     m.addAttribute("adminStylesheet", "admin-operations.css");
     return "admin/Reports";
   }

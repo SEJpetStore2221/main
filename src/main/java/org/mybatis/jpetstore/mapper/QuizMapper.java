@@ -26,4 +26,7 @@ public interface QuizMapper {
 
   List<Quiz> getQuizListByProduct(String productId);
 
+  List<Quiz> getReviewQuizListByProduct(String productId);
+
+  Quiz lockQuiz(int quizId);
 }

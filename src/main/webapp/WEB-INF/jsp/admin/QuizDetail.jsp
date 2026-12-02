@@ -52,10 +52,11 @@
                                 <label for="reason-${quiz.candidateId}">반려 사유</label>
                                 <textarea id="reason-${quiz.candidateId}" name="reason" maxlength="500" rows="2" required placeholder="반려 시 사유를 입력하세요"><c:out value="${errorCandidateId == quiz.candidateId ? errorReason : quiz.rejectionReason}"/></textarea>
                                 <div class="AdminActions">
-                                    <button type="submit" name="approved" value="1" formnovalidate class="AdminApprove" ${quiz.status == 'APPROVED' ? 'disabled' : ''}>통과</button>
+                                    <button type="submit" name="approved" value="1" formnovalidate class="AdminApprove" ${quiz.status == 'APPROVED' and not quiz.productChanged ? 'disabled' : ''}>통과</button>
                                     <button type="submit" name="approved" value="0" class="AdminReject" ${quiz.status == 'REJECTED' ? 'disabled' : ''}>반려</button>
                                 </div>
                             </form>
+    <c:if test="${quiz.productChanged}"><div class="AdminSourceWarning" role="status"><strong>상품 정보가 변경되어 재검수가 필요합니다.</strong><p>기존 승인만으로는 출제되지 않습니다. 현재 상품 설명과 문제를 대조한 뒤 다시 통과 처리하세요.</p><p class="AdminReviewContent"><c:out value="${quiz.currentProductDescription}"/></p></div></c:if>
     <section class="AdminReviewBody">
         <h3>문제</h3><p class="AdminReviewContent"><c:out value="${quiz.question}"/></p>
         <ol class="AdminQuizChoices"><c:forEach var="choice" items="${quiz.choices}" varStatus="item"><li class="${item.count == quiz.answer ? 'correct' : ''}"><c:out value="${choice}"/><c:if test="${item.count == quiz.answer}"> <strong>(정답)</strong></c:if></li></c:forEach></ol>
@@ -67,7 +68,7 @@
             <details class="AdminQuizSource" ${sourceIndex.first || source.changed ? 'open' : ''}>
                 <summary>후기 #${source.originalReviewId} · <c:out value="${source.sourceAuthor}"/>
                     <span class="${source.changed ? 'AdminSourceChanged' : ''}">
-                        <c:choose><c:when test="${source.sourceStatus == 'APPROVED'}">통과</c:when><c:when test="${source.sourceStatus == 'REJECTED'}">반려</c:when><c:when test="${source.sourceStatus == 'DELETED'}">삭제됨</c:when><c:otherwise>대기</c:otherwise></c:choose>
+                        <c:choose><c:when test="${source.sourceStatus == 'APPROVED'}">통과</c:when><c:when test="${source.sourceStatus == 'REJECTED'}">반려</c:when><c:when test="${source.sourceStatus == 'DELETED'}">삭제됨</c:when><c:when test="${source.sourceStatus == 'CHANGED'}">내용 변경</c:when><c:otherwise>대기</c:otherwise></c:choose>
                     </span>
                 </summary>
                 <c:if test="${not empty source.sourceCreatedAt}"><p class="AdminReviewMeta">후기 작성일: <c:out value="${source.sourceCreatedAt.toLocalDate()}"/> <c:out value="${source.sourceCreatedAt.toLocalTime().withNano(0)}"/></p></c:if>

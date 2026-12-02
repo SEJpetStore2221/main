@@ -192,6 +192,9 @@ class OrderServiceTest {
     Item current = new Item();
     current.setProduct(new org.mybatis.jpetstore.domain.Product());
     current.setListPrice(java.math.BigDecimal.TEN);
+    current.setBaseQuizCount(3);
+    when(itemMapper.lockInventory(itemId)).thenReturn(10);
+    when(itemMapper.updateInventoryQuantity(any())).thenReturn(1);
     item.setUnitPrice(java.math.BigDecimal.TEN);
     when(itemMapper.lockSaleItem(itemId)).thenReturn(current);
     when(sequenceMapper.getSequence(any())).thenReturn(orderNumSequence);

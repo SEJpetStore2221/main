@@ -61,7 +61,8 @@ public class MapperTestContext {
         new ClassPathResource("database/08-review-ai-quiz-schema.sql"),
         new ClassPathResource("database/09-review-ai-quiz-handoff.sql"),
         new ClassPathResource("database/10-admin-operations.sql"),
-        new ClassPathResource("database/11-admin-catalog.sql"));
+        new ClassPathResource("database/11-admin-catalog.sql"),
+        new ClassPathResource("database/12-admin-flow-consistency.sql"));
     populator.setSqlScriptEncoding("UTF-8");
     populator.execute(dataSource);
     return dataSource;

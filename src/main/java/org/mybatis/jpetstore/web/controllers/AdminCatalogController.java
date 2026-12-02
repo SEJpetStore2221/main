@@ -124,7 +124,7 @@ public class AdminCatalogController {
     validate(s, p);
     try {
       service.update(user(s), id, p);
-      r.addFlashAttribute("catalogMessage", "상품 정보를 저장했습니다.");
+      r.addFlashAttribute("catalogMessage", "상품 정보를 저장했습니다. 설명·카테고리가 변경된 경우 판매 상태와 퀴즈 확인 안내를 확인하세요.");
     } catch (ResponseStatusException e) {
       if (e.getStatus() != HttpStatus.BAD_REQUEST && e.getStatus() != HttpStatus.CONFLICT)
         throw e;

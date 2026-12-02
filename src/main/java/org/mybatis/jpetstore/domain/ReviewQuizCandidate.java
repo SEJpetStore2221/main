@@ -27,6 +27,25 @@ public class ReviewQuizCandidate implements Serializable {
   private static final long serialVersionUID = 2794738572037915839L;
 
   private int candidateId;
+  private boolean productChanged;
+  private String currentProductDescription;
+
+  public boolean isProductChanged() {
+    return productChanged;
+  }
+
+  public void setProductChanged(boolean value) {
+    productChanged = value;
+  }
+
+  public String getCurrentProductDescription() {
+    return currentProductDescription;
+  }
+
+  public void setCurrentProductDescription(String value) {
+    currentProductDescription = value;
+  }
+
   private String productId;
   private String productName;
   private String question;

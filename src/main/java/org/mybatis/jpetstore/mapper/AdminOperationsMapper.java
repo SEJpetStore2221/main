@@ -26,6 +26,8 @@ public interface AdminOperationsMapper {
 
   int countOrders(Map<String, Object> filter);
 
+  Map<String, Object> orderSummary(Map<String, Object> filter);
+
   Order order(int id);
 
   Integer lockOrder(int id);

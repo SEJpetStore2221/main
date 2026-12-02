@@ -25,7 +25,7 @@ import org.mybatis.jpetstore.mapper.AdminQuizMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Internal handoff for the review-based AI generator; does not generate or publish questions. */
+/** Intake for the existing generator and publication of currently approved review-based candidates. */
 @Service
 public class ReviewQuizCandidateService {
   private final AdminQuizMapper mapper;
@@ -73,6 +73,7 @@ public class ReviewQuizCandidateService {
       return replay(existing, candidate, hash);
     candidate.setGenerationRequestId(requestId);
     candidate.setGenerationPayloadHash(hash);
+    mapper.lockProductContent(candidate.getProductId());
     List<Review> sources = new ArrayList<>();
     for (Integer id : new TreeSet<>(sourceReviewIds)) {
       Review review = mapper.lockApprovedSource(id, candidate.getProductId());
@@ -117,6 +118,10 @@ public class ReviewQuizCandidateService {
   /** Called by the publishing owner in the same transaction as quiz creation. Does not write quiz rows. */
   @Transactional
   public void linkPublishedQuiz(int candidateId, int quizId, long expectedVersion) {
+    ReviewQuizCandidate initial = mapper.getCandidate(candidateId);
+    if (initial == null)
+      throw new IllegalArgumentException("후보가 없습니다.");
+    mapper.lockProductContent(initial.getProductId());
     if (mapper.lockCandidate(candidateId) == null)
       throw new IllegalArgumentException("후보가 없습니다.");
     ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
@@ -131,6 +136,7 @@ public class ReviewQuizCandidateService {
     Integer owner = mapper.getLinkedCandidateId(quizId);
     if ((linked != null && linked != quizId) || (owner != null && owner != candidateId))
       throw new IllegalArgumentException("이미 다른 후보 또는 출제 퀴즈와 연결되어 있습니다.");
+    mapper.markReviewQuiz(quizId);
     mapper.linkPublishedQuiz(candidateId, quizId, expectedVersion);
   }
 
@@ -141,4 +147,31 @@ public class ReviewQuizCandidateService {
   public List<ReviewQuizCandidate> getApprovedByProduct(String productId) {
     return mapper.getApprovedByProduct(productId);
   }
+
+  @Transactional
+  public void publishApprovedByProduct(String productId) {
+    mapper.lockProductContent(productId);
+    for (ReviewQuizCandidate initial : mapper.getApprovedByProduct(productId)) {
+      mapper.lockCandidate(initial.getCandidateId());
+      if (!mapper.isCurrentApproval(initial.getCandidateId()))
+        continue;
+      ReviewQuizCandidate candidate = mapper.getCandidate(initial.getCandidateId());
+      if (candidate.getPublicationCurrent())
+        continue;
+      if (candidate.getPublishedQuizId() == null)
+        mapper.publishCandidate(candidate);
+      else
+        mapper.refreshPublished(candidate);
+      mapper.linkPublishedQuiz(candidate.getCandidateId(), candidate.getPublishedQuizId(), candidate.getVersion());
+    }
+  }
+
+  public void lockForCheckout(int quizId) {
+    Integer id = mapper.lockPublication(quizId);
+    if (id != null)
+      for (org.mybatis.jpetstore.domain.ReviewQuizSource source : mapper.getSources(id))
+        if (source.getReviewId() != null)
+          mapper.lockApprovedSource(source.getReviewId(), mapper.getCandidate(id).getProductId());
+  }
+
 }

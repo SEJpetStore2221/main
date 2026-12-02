@@ -51,12 +51,16 @@ public class AdminOperationsController {
     String sort = params.getOrDefault("sort", orders ? "NEW" : "LOW");
     Map<String, Object> f = service.filter(user(session), orders, params.getOrDefault("status", "ALL"),
         params.getOrDefault("query", ""), sort, params.getOrDefault("from", ""), params.getOrDefault("to", ""));
+    String productId = params.getOrDefault("productId", "");
+    if (productId.length() > 10)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "상품 번호를 확인하세요.");
+    f.put("productId", productId);
     model.addAllAttributes(f);
     model.addAttribute("adminSection", orders ? "orders" : "inventory");
     model.addAttribute("adminTitle", orders ? "주문 관리" : "재고 관리");
     model.addAttribute("adminStylesheet", "admin-operations.css");
     model.addAttribute("page", page(params));
-    model.addAttribute("statusLabels", Map.of("P", "배송 준비", "S", "배송 중", "D", "배송 완료"));
+    model.addAttribute("statusLabels", Map.of("P", "배송 준비", "S", "배송 중", "D", "배송 완료", "UNKNOWN", "상태 확인 필요"));
     AdminPageSupport.csrf(session, "adminOperationsCsrf");
     return f;
   }
@@ -88,6 +92,8 @@ public class AdminOperationsController {
     m.addAttribute("page", current);
     m.addAttribute("totalCount", count);
     m.addAttribute("rows", service.list(orders, f, current));
+    if (orders)
+      m.addAttribute("orderSummary", service.orderSummary(f));
     m.addAttribute("isOrders", orders);
     return "admin/OperationsList";
   }
@@ -153,7 +159,7 @@ public class AdminOperationsController {
     } catch (DataAccessException ex) {
       preserve(r, p, "저장하지 못했습니다. 입력 내용을 확인하고 다시 시도하세요.");
     }
-    for (String key : new String[] { "status", "query", "sort", "from", "to", "page" })
+    for (String key : new String[] { "status", "query", "sort", "from", "to", "page", "productId" })
       if (p.containsKey(key))
         r.addAttribute(key, p.get(key));
     return "redirect:/admin/" + (orders ? "orders/" : "inventory/") + id;

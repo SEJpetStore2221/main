@@ -66,6 +66,10 @@ public class AdminOperationsService {
     return f;
   }
 
+  public Map<String, Object> orderSummary(Map<String, Object> filter) {
+    return mapper.orderSummary(filter);
+  }
+
   public int count(boolean orders, Map<String, Object> filter) {
     return orders ? mapper.countOrders(filter) : mapper.countInventory(filter);
   }

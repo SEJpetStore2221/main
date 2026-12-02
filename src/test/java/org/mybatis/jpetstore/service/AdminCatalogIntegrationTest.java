@@ -54,6 +54,16 @@ class AdminCatalogIntegrationTest {
     }
 
     @Bean
+    QuizService quizService(QuizMapper q, QuizResultMapper r) {
+      return new QuizService(q, r);
+    }
+
+    @Bean
+    ReviewQuizCandidateService candidates(AdminQuizMapper mapper) {
+      return new ReviewQuizCandidateService(mapper);
+    }
+
+    @Bean
     OrderService checkout(ItemMapper i, LineItemMapper l, OrderMapper o, SequenceMapper s) {
       return new OrderService(i, o, s, l);
     }
@@ -96,8 +106,8 @@ class AdminCatalogIntegrationTest {
       o.setOrderDate(LocalDateTime.parse(id == 99201 ? "2026-12-01T23:59:59" : "2026-12-02T00:00:00"));
       orders.insertOrder(o);
       orders.insertOrderStatus(o);
-      jdbc.update("insert into lineitem values(?,1,'EST-1',2,10)", id);
-      jdbc.update("insert into lineitem values(?,2,'EST-2',1,20)", id);
+      jdbc.update("insert into lineitem(orderid,linenum,itemid,quantity,unitprice) values(?,1,'EST-1',2,10)", id);
+      jdbc.update("insert into lineitem(orderid,linenum,itemid,quantity,unitprice) values(?,2,'EST-2',1,20)", id);
     }
   }
 

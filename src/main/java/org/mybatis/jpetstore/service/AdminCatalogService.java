@@ -94,6 +94,8 @@ public class AdminCatalogService {
   public void create(String user, Map<String, String> input) {
     requireAdmin(user);
     Map<String, Object> v = values(user, input);
+    if (Boolean.TRUE.equals(v.get("active")))
+      throw bad("신규 상품은 판매 중지로 등록하고 기본 퀴즈 3개 이상 준비 후 판매를 시작하세요.");
     String id = id(input, "id"), itemId = id(input, "itemId");
     v.put("id", id);
     v.put("itemId", itemId);
@@ -122,9 +124,26 @@ public class AdminCatalogService {
     // Existing trusted image markup is preserved only when the description is unchanged.
     if (Objects.equals(input.getOrDefault("description", ""), row.get("description")))
       v.put("description", row.get("description"));
+    boolean contentChanged = !Objects.equals(v.get("category"), row.get("category"))
+        || !Objects.equals(v.get("description"), row.get("description"));
+    boolean reviewRequired = Boolean.TRUE.equals(row.get("quizReviewRequired"));
+    boolean reviewed = "true".equals(input.get("baseReviewed"));
+    if (reviewed && ((Number) row.get("baseQuizCount")).intValue() < 3)
+      throw bad("기본 퀴즈 3개 이상을 준비한 뒤 확인하세요.");
+    if (Boolean.TRUE.equals(v.get("active")) && !contentChanged) {
+      if (((Number) row.get("baseQuizCount")).intValue() < 3)
+        throw bad("판매 시작에는 기본 퀴즈가 3개 이상 필요합니다.");
+      if (reviewRequired && !reviewed)
+        throw bad("변경된 상품 설명에 맞는 기본 퀴즈인지 확인해 주세요.");
+    }
+    v.put("contentIncrement", contentChanged ? 1 : 0);
+    v.put("quizReviewRequired", contentChanged || (reviewRequired && !reviewed));
+    if (contentChanged)
+      v.put("active", false);
     if (Objects.equals(v.get("name"), row.get("name")) && Objects.equals(v.get("category"), row.get("category"))
         && Objects.equals(v.get("description"), row.get("description"))
-        && Objects.equals(v.get("active"), row.get("active")))
+        && Objects.equals(v.get("active"), row.get("active"))
+        && Objects.equals(v.get("quizReviewRequired"), row.get("quizReviewRequired")))
       throw bad("변경된 내용이 없습니다.");
     if (mapper.saveProduct(v) != 1)
       throw conflict();

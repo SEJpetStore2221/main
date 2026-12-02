@@ -63,6 +63,14 @@ public class QuizResult implements Serializable {
     this.orderId = orderId;
     this.quizId = quiz.getQuizId();
     this.productId = quiz.getProductId();
+    this.productName = quiz.getProductName();
+    this.question = quiz.getQuestion();
+    this.choice1 = quiz.getChoice1();
+    this.choice2 = quiz.getChoice2();
+    this.choice3 = quiz.getChoice3();
+    this.choice4 = quiz.getChoice4();
+    this.answer = quiz.getAnswer();
+    this.explanation = quiz.getExplanation();
     this.wrongChoices = wrongChoices.stream().map(String::valueOf).collect(Collectors.joining(","));
     this.wrongCount = wrongChoices.size();
   }

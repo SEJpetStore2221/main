@@ -31,7 +31,7 @@ public interface ItemMapper {
    * @param param
    *          the param
    */
-  void updateInventoryQuantity(Map<String, Object> param);
+  int updateInventoryQuantity(Map<String, Object> param);
 
   /**
    * Get inventory quantity.
@@ -66,5 +66,13 @@ public interface ItemMapper {
   Item getItem(String itemId);
 
   Item lockSaleItem(String itemId);
+
+  Integer lockInventory(String itemId);
+
+  void recordOrderStock(@org.apache.ibatis.annotations.Param("itemId") String itemId,
+      @org.apache.ibatis.annotations.Param("orderId") int orderId,
+      @org.apache.ibatis.annotations.Param("previous") int previous,
+      @org.apache.ibatis.annotations.Param("next") int next,
+      @org.apache.ibatis.annotations.Param("actor") String actor);
 
 }

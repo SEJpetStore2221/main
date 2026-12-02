@@ -99,11 +99,17 @@
   <update id="updateInventoryQuantity">
     UPDATE INVENTORY SET
       QTY = QTY - #{increment}, VERSION = VERSION + 1
-    WHERE ITEMID = #{itemId}
+    WHERE ITEMID = #{itemId} AND #{increment} > 0 AND QTY &gt;= #{increment}
   </update>
 
   <select id="lockSaleItem" resultType="Item">
-    SELECT i.itemid,i.listprice,p.productid AS "product.productId",p.active AS "product.active"
+    SELECT i.itemid,i.listprice,i.attr1 AS attribute1,i.attr2 AS attribute2,i.attr3 AS attribute3,i.attr4 AS attribute4,i.attr5 AS attribute5,
+ p.name AS "product.name",p.productid AS "product.productId",p.active AS "product.active",
+ (SELECT count(*) FROM quiz q WHERE q.productid=p.productid AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0 AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)) AS baseQuizCount,
+ p.quiz_review_required AS quizReviewRequired
     FROM item i JOIN product p ON p.productid=i.productid WHERE i.itemid=#{value} FOR SHARE OF p,i
   </select>
+ <select id="lockInventory" resultType="int" flushCache="true" useCache="false">SELECT qty FROM inventory WHERE itemid=#{value} FOR UPDATE</select>
+ <insert id="recordOrderStock">INSERT INTO admin_inventory_event(itemid,previous_qty,next_qty,actor,reason,event_type,orderid)
+ VALUES(#{itemId},#{previous},#{next},#{actor},'주문 확정에 따른 차감','ORDER',#{orderId})</insert>
 </mapper>

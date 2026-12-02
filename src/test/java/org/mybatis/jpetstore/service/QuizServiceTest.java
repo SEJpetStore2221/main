@@ -70,24 +70,17 @@ class QuizServiceTest {
   }
 
   @Test
-  void createQuizSkipsAnimalsWithoutQuestions() {
-    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 10));
+  void createQuizRejectsMissingQuestions() {
     when(quizMapper.getQuizListByProduct("NO-QUIZ")).thenReturn(List.of());
-
-    List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02", "NO-QUIZ"));
-
-    assertThat(quiz).hasSize(3).extracting(Quiz::getProductId).containsOnly("FI-FW-02");
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> quizService.createQuiz(List.of("NO-QUIZ")))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   }
 
   @Test
-  void createQuizReturnsFewerQuestionsWhenNotEnoughExist() {
+  void createQuizRequiresThreeBaseQuestions() {
     when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 2));
-    when(quizMapper.getQuizListByProduct("K9-BD-01")).thenReturn(quizList("K9-BD-01", 10));
-
-    List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02", "K9-BD-01"));
-
-    assertThat(quiz).hasSize(5);
-    assertThat(quiz).filteredOn(q -> q.getProductId().equals("FI-FW-02")).hasSize(2);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> quizService.createQuiz(List.of("FI-FW-02")))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   }
 
   private static List<Quiz> quizList(String productId, int count) {

@@ -35,6 +35,8 @@
 <label for="product-name">상품명</label><input id="product-name" name="name" maxlength="80" required value="<c:out value='${f.name}'/>"/>
 <label for="product-category">카테고리</label><select id="product-category" name="category" required><option value="">선택하세요</option><c:forEach var="cat" items="${categories}"><option value="<c:out value='${cat.id}'/>" ${f.category == cat.id ? 'selected' : ''}><c:out value="${cat.name}"/></option></c:forEach></select>
 <label for="product-active">판매 상태</label><select id="product-active" name="active"><option value="true" ${f.active == true ? 'selected' : ''}>판매 중</option><option value="false" ${f.active == false ? 'selected' : ''}>판매 중지</option></select>
+<c:if test="${not newProduct}"><div class="OperationNotice"><p>기본 퀴즈: ${product.baseQuizCount}개 / 판매 시작에 최소 3개 필요</p><c:if test="${product.baseQuizCount < 3}"><p>퀴즈 담당자가 기본 문제를 준비한 뒤 판매를 시작할 수 있습니다.</p></c:if><c:if test="${product.quizReviewRequired}"><p>상품 설명 또는 카테고리가 변경되어 판매가 중지되었습니다. 기본 퀴즈가 현재 상품에 맞는지 확인하세요.</p><label><input type="checkbox" name="baseReviewed" value="true"/> 기본 퀴즈 내용을 현재 상품과 대조했습니다.</label></c:if></div></c:if>
+<p class="OperationHelp">설명이나 카테고리를 바꾸면 퀴즈 확인을 위해 판매가 일시 중지됩니다.</p>
 <p class="OperationHelp">판매 중지 상품은 상품 목록과 추천에서 제외되며 새 주문을 할 수 없습니다.</p>
 <label for="product-description">설명</label><textarea id="product-description" name="description" maxlength="255" rows="5"><c:out value="${f.description}"/></textarea>
 <c:if test="${newProduct}"><h2>첫 옵션</h2><label for="first-item">옵션 번호</label><input id="first-item" name="itemId" maxlength="10" pattern="[A-Z0-9][A-Z0-9_-]{0,9}" required value="<c:out value='${f.itemId}'/>"/>

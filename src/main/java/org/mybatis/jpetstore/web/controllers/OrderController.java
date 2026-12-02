@@ -153,28 +153,38 @@ public class OrderController {
     // When confirming, use the session order directly - the confirm form only
     // submits confirmed=true with no other fields, so @ModelAttribute Order is empty
     if (confirmed) {
-      if (sessionOrder != null) {
-        // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
-        QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
-        try {
-          orderService.insertOrder(sessionOrder);
-        } catch (org.springframework.web.server.ResponseStatusException ex) {
-          if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
-            throw ex;
-          model.addAttribute("message", ex.getReason());
+      synchronized (session) {
+        sessionOrder = (Order) session.getAttribute("order");
+        AccountController.AccountSession signedIn = (AccountController.AccountSession) session
+            .getAttribute("accountBean");
+        if (signedIn == null || !signedIn.isAuthenticated())
+          return "redirect:/account";
+        if (sessionOrder != null && !signedIn.getAccount().getUsername().equals(sessionOrder.getUsername()))
+          return ERROR_VIEW;
+        if (!QuizController.isPassed(session))
+          return "redirect:/quiz";
+        if (sessionOrder != null) {
+          // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
+          QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
+          try {
+            orderService.placeOrder(sessionOrder, quizSession.toQuizResults(0));
+          } catch (org.springframework.web.server.ResponseStatusException ex) {
+            if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
+              throw ex;
+            session.removeAttribute(QuizController.QUIZ_SESSION);
+            model.addAttribute("message", ex.getReason());
+            return ERROR_VIEW;
+          }
+          session.removeAttribute("order");
+          session.setAttribute("cart", new Cart());
+          session.removeAttribute(QuizController.QUIZ_SESSION);
+          model.addAttribute("message", "Thank you, your order has been submitted.");
+          model.addAttribute("order", sessionOrder);
+          return VIEW_ORDER_VIEW;
+        } else {
+          model.addAttribute("message", "An error occurred processing your order (order was null).");
           return ERROR_VIEW;
         }
-        if (quizSession != null) {
-          quizService.saveQuizResults(quizSession.toQuizResults(sessionOrder.getOrderId()));
-        }
-        session.setAttribute("cart", new Cart());
-        session.removeAttribute(QuizController.QUIZ_SESSION);
-        model.addAttribute("message", "Thank you, your order has been submitted.");
-        model.addAttribute("order", sessionOrder);
-        return VIEW_ORDER_VIEW;
-      } else {
-        model.addAttribute("message", "An error occurred processing your order (order was null).");
-        return ERROR_VIEW;
       }
     }
 
