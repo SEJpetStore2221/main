@@ -36,4 +36,8 @@ public interface ReviewMapper {
   void deleteReview(int reviewId);
 
   int countReviewsByUser(@Param("userId") String userId, @Param("productId") String productId);
+
+  List<String> getProductIdsReadyForQuiz(int minCount);
+
+  List<Review> getUnusedApprovedReviews(@Param("productId") String productId, @Param("limit") int limit);
 }
