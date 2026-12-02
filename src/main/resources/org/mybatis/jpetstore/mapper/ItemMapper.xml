@@ -21,7 +21,7 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.ItemMapper">
 
-  <cache />
+  <!-- Read current operational data after administrator changes. -->
 
   <select id="getItemListByProduct" resultType="Item">
     SELECT
@@ -95,7 +95,7 @@
 
   <update id="updateInventoryQuantity">
     UPDATE INVENTORY SET
-      QTY = QTY - #{increment}
+      QTY = QTY - #{increment}, VERSION = VERSION + 1
     WHERE ITEMID = #{itemId}
   </update>
 

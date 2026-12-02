@@ -115,7 +115,7 @@
             <td><c:out value="${order.courier}" /></td>
         </tr>
         <tr>
-            <td colspan="2">Status: <c:out value="${order.status}" /></td>
+            <td colspan="2">Status: <c:out value="${order.statusLabel}" /></td>
         </tr>
         <tr>
             <td colspan="2">

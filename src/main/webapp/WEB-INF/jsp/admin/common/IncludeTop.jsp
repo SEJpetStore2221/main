@@ -39,5 +39,7 @@
     <nav class="AdminNavigation" aria-label="관리자 메뉴">
         <a href="${pageContext.request.contextPath}/admin/reviews" class="${adminSection == 'reviews' ? 'selected' : ''}" ${adminSection == 'reviews' ? 'aria-current="page"' : ''}>후기 검수</a>
         <a href="${pageContext.request.contextPath}/admin/quizzes" class="${adminSection == 'quizzes' ? 'selected' : ''}" ${adminSection == 'quizzes' ? 'aria-current="page"' : ''}>AI 후기 퀴즈 검수</a>
+        <a href="${pageContext.request.contextPath}/admin/orders" class="${adminSection == 'orders' ? 'selected' : ''}" ${adminSection == 'orders' ? 'aria-current="page"' : ''}>주문 관리</a>
+        <a href="${pageContext.request.contextPath}/admin/inventory" class="${adminSection == 'inventory' ? 'selected' : ''}" ${adminSection == 'inventory' ? 'aria-current="page"' : ''}>재고 관리</a>
     </nav>
     <main id="Content">
