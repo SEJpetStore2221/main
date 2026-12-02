@@ -24,6 +24,7 @@
 
     <h2>${product.name}</h2>
 
+    <c:if test="${not product.active}"><p>현재 판매 중지된 상품입니다.</p></c:if>
     <table>
         <tr>
             <th>Item ID</th>

@@ -33,6 +33,7 @@
       NAME AS "product.name",
       DESCN AS "product.description",
       CATEGORY AS "product.categoryId",
+      P.ACTIVE AS "product.active",
       STATUS,
       ATTR1 AS attribute1,
       ATTR2 AS attribute2,
@@ -40,7 +41,7 @@
       ATTR4 AS attribute4,
       ATTR5 AS attribute5
     FROM ITEM I, PRODUCT P
-    WHERE P.PRODUCTID = I.PRODUCTID
+    WHERE P.PRODUCTID = I.PRODUCTID AND P.ACTIVE=true
     AND I.PRODUCTID = #{value}
   </select>
 
@@ -54,6 +55,7 @@
       NAME AS "product.name",
       DESCN AS "product.description",
       CATEGORY AS "product.categoryId",
+      P.ACTIVE AS "product.active",
       STATUS,
       ATTR1 AS attribute1,
       ATTR2 AS attribute2,
@@ -61,7 +63,7 @@
       ATTR4 AS attribute4,
       ATTR5 AS attribute5
     FROM ITEM I, PRODUCT P
-    WHERE P.PRODUCTID = I.PRODUCTID
+    WHERE P.PRODUCTID = I.PRODUCTID AND P.ACTIVE=true
   </select>
 
   <select id="getItem" resultType="Item">
@@ -74,6 +76,7 @@
       NAME AS "product.name",
       DESCN AS "product.description",
       CATEGORY AS "product.categoryId",
+      P.ACTIVE AS "product.active",
       STATUS,
       ATTR1 AS attribute1,
       ATTR2 AS attribute2,
@@ -99,4 +102,8 @@
     WHERE ITEMID = #{itemId}
   </update>
 
+  <select id="lockSaleItem" resultType="Item">
+    SELECT i.itemid,i.listprice,p.productid AS "product.productId",p.active AS "product.active"
+    FROM item i JOIN product p ON p.productid=i.productid WHERE i.itemid=#{value} FOR SHARE OF p,i
+  </select>
 </mapper>

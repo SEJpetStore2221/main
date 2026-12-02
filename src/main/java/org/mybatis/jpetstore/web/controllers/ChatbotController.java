@@ -168,7 +168,7 @@ public class ChatbotController {
   public ResponseEntity<Map<String, Object>> addToCart(@RequestBody Map<String, String> request, HttpSession session) {
     String itemId = request.get("itemId");
     Item item = itemId == null || itemId.isBlank() ? null : catalogService.getItem(itemId.trim());
-    if (item == null) {
+    if (item == null || item.getProduct() == null || !item.getProduct().isActive()) {
       return cartResponse(HttpStatus.BAD_REQUEST, "담을 상품을 찾지 못했어요.", null);
     }
     String label = item.getProduct().getName()

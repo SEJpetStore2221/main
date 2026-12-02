@@ -72,6 +72,16 @@ public class OrderService {
    */
   @Transactional
   public void insertOrder(Order order) {
+    // Share-lock catalog rows until order commit, preventing price/archive changes mid-checkout.
+    for (org.mybatis.jpetstore.domain.LineItem line : order.getLineItems()) {
+      Item current = itemMapper.lockSaleItem(line.getItemId());
+      if (current == null || current.getProduct() == null || !current.getProduct().isActive() || line.getQuantity() <= 0
+          || current.getListPrice() == null || line.getUnitPrice() == null
+          || current.getListPrice().compareTo(line.getUnitPrice()) != 0) {
+        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+            "상품 판매 상태 또는 가격이 변경되었습니다. 장바구니에서 해당 상품을 삭제하고 다시 담아 주세요.");
+      }
+    }
     order.setOrderId(getNextId("ordernum"));
     order.getLineItems().forEach(lineItem -> {
       String itemId = lineItem.getItemId();

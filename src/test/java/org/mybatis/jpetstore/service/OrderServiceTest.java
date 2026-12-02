@@ -189,6 +189,11 @@ class OrderServiceTest {
     expectedItemParam.put("increment", quantity);
 
     // when
+    Item current = new Item();
+    current.setProduct(new org.mybatis.jpetstore.domain.Product());
+    current.setListPrice(java.math.BigDecimal.TEN);
+    item.setUnitPrice(java.math.BigDecimal.TEN);
+    when(itemMapper.lockSaleItem(itemId)).thenReturn(current);
     when(sequenceMapper.getSequence(any())).thenReturn(orderNumSequence);
     orderService.insertOrder(order);
 

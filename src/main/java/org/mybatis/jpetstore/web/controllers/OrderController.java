@@ -156,7 +156,14 @@ public class OrderController {
       if (sessionOrder != null) {
         // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
         QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
-        orderService.insertOrder(sessionOrder);
+        try {
+          orderService.insertOrder(sessionOrder);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+          if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
+            throw ex;
+          model.addAttribute("message", ex.getReason());
+          return ERROR_VIEW;
+        }
         if (quizSession != null) {
           quizService.saveQuizResults(quizSession.toQuizResults(sessionOrder.getOrderId()));
         }

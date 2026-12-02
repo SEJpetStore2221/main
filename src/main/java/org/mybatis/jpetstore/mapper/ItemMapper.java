@@ -65,4 +65,6 @@ public interface ItemMapper {
    */
   Item getItem(String itemId);
 
+  Item lockSaleItem(String itemId);
+
 }

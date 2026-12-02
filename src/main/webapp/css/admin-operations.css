@@ -50,3 +50,18 @@
 .AdminOperations a:focus-visible, .AdminOperations button:focus-visible { outline: 2px solid #005e21; outline-offset: 3px; }
 .VisuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media(max-width: 850px) { .OperationDetailGrid { grid-template-columns: minmax(0,1fr); } .OperationTable { min-width: 650px; } .AdminOperations { padding: 1em; } }
+
+.CatalogHeading { display:flex; gap:1em; align-items:center; justify-content:space-between; margin-bottom:1em; }
+.CatalogButton { display:inline-block; padding:.6em 1em; color:#fff !important; }
+.CatalogOptionGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1em; }
+.MetricGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1em; margin:1em 0; }
+.MetricGrid strong { display:block; font-size:1.6em; color:#005e21; overflow-wrap:anywhere; }
+.MetricLink { display:block; color:#333 !important; }
+.MetricLink:hover { background:#eef7f0; }
+.SalesChartWrap { overflow-x:auto; margin:1em 0; }
+.SalesChart { display:flex; align-items:flex-end; gap:4px; height:180px; padding-bottom:2em; min-width:500px; }
+.SalesColumn { flex:1; min-width:28px; height:100%; display:flex; align-items:stretch; justify-content:flex-end; flex-direction:column; position:relative; border-bottom:1px solid #ccc; }
+.SalesColumn span { position:absolute; top:100%; padding-top:.4em; font-size:.75em; white-space:nowrap; }
+.SalesBar { background:#005e21; min-height:1px; max-height:100%; }
+.AdminOperations summary { cursor:pointer; padding:.7em 0; }
+@media(max-width:600px) { .MetricGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .MetricGrid .OperationCard { padding:.7em; } .MetricGrid strong { font-size:1.2em; } .CatalogHeading { flex-wrap:wrap; } }
