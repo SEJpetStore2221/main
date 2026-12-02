@@ -20,6 +20,11 @@
 <div id="Catalog" class="AdminReviews">
     <div class="AdminHeading">
         <h2>후기 기반 AI 퀴즈 검수</h2>
+        <form method="post" action="<c:url value='/admin/quizzes/generate'/>" class="AdminActions"
+              onsubmit="this.querySelector('button').disabled = true;">
+            <input type="hidden" name="csrf" value="<c:out value='${sessionScope.adminQuizCsrf}'/>"/>
+            <button type="submit">후기로 AI 퀴즈 만들기</button>
+        </form>
     </div>
     <c:if test="${not empty moderationMessage}"><p class="AdminNotice" role="status"><c:out value="${moderationMessage}"/></p></c:if>
     <c:if test="${not empty moderationError}">

@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mybatis.jpetstore.domain.Review;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,9 @@ class ReviewMapperTest {
 
   @Autowired
   private ReviewMapper mapper;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
 
   @Test
   void getReviewListByProduct() {
@@ -116,6 +120,102 @@ class ReviewMapperTest {
     review.setContent("두 번째 리뷰");
 
     assertThatThrownBy(() -> mapper.insertReview(review)).isInstanceOf(DuplicateKeyException.class);
+  }
+
+  // ---- AI 퀴즈 재료: 승인됨 + 아직 퀴즈 근거로 안 쓴 후기 ----
+  // 샘플 후기: 1,2 = FI-SW-01 / 3,4 = K9-BD-01 / 5 = FL-DSH-01 / 6 = AV-CB-01 (모두 검수 전 = 대기)
+
+  @Test
+  void noProductIsReadyBeforeAnyApproval() {
+    assertThat(mapper.getProductIdsReadyForQuiz(1)).isEmpty();
+  }
+
+  @Test
+  void readyProductsCountOnlyApprovedReviews() {
+    approve(1);
+    approve(2);
+    approve(3);
+    reject(4);
+
+    assertThat(mapper.getProductIdsReadyForQuiz(1)).containsExactly("FI-SW-01", "K9-BD-01");
+    assertThat(mapper.getProductIdsReadyForQuiz(2)).containsExactly("FI-SW-01");
+    assertThat(mapper.getProductIdsReadyForQuiz(3)).isEmpty();
+  }
+
+  @Test
+  void unusedApprovedReviewsAreOldestFirstAndSkipRejectedAndPending() {
+    approve(1);
+    approve(2);
+    approve(3);
+    reject(4);
+
+    assertThat(mapper.getUnusedApprovedReviews("FI-SW-01", 100)).extracting(Review::getReviewId).containsExactly(1, 2);
+    assertThat(mapper.getUnusedApprovedReviews("K9-BD-01", 100)).extracting(Review::getReviewId).containsExactly(3);
+    assertThat(mapper.getUnusedApprovedReviews("FL-DSH-01", 100)).isEmpty();
+  }
+
+  @Test
+  void unusedApprovedReviewsFillReviewFields() {
+    approve(1);
+
+    Review review = mapper.getUnusedApprovedReviews("FI-SW-01", 100).get(0);
+
+    assertThat(review.getProductId()).isEqualTo("FI-SW-01");
+    assertThat(review.getUserId()).isEqualTo("j2ee");
+    assertThat(review.getStar()).isEqualTo(5);
+    assertThat(review.getContent()).isNotBlank();
+    assertThat(review.getCreatedAt()).isNotNull();
+  }
+
+  @Test
+  void unusedApprovedReviewsRespectLimit() {
+    approve(1);
+    approve(2);
+
+    assertThat(mapper.getUnusedApprovedReviews("FI-SW-01", 1)).extracting(Review::getReviewId).containsExactly(1);
+  }
+
+  @Test
+  void reviewsAlreadyUsedForQuizAreSkipped() {
+    approve(1);
+    approve(2);
+
+    useAsQuizSource(1);
+
+    assertThat(mapper.getUnusedApprovedReviews("FI-SW-01", 100)).extracting(Review::getReviewId).containsExactly(2);
+    assertThat(mapper.getProductIdsReadyForQuiz(2)).isEmpty();
+    assertThat(mapper.getProductIdsReadyForQuiz(1)).containsExactly("FI-SW-01");
+  }
+
+  private void approve(int reviewId) {
+    moderate(reviewId, 1, null);
+  }
+
+  private void reject(int reviewId) {
+    moderate(reviewId, 0, "상품과 관련 없는 내용");
+  }
+
+  private void moderate(int reviewId, int approved, String reason) {
+    jdbcTemplate.update("INSERT INTO adminuser(userid) VALUES ('ACID') ON CONFLICT DO NOTHING");
+    jdbcTemplate.update(
+        "INSERT INTO review_moderation(reviewid, is_approved, reviewed_by, rejection_reason) VALUES (?, ?, 'ACID', ?)",
+        reviewId, approved, reason);
+  }
+
+  /**
+   * Records the review as the source of an AI quiz candidate, the way ReviewQuizCandidateService.submit does.
+   */
+  private void useAsQuizSource(int reviewId) {
+    Integer candidateId = jdbcTemplate.queryForObject(
+        "INSERT INTO review_ai_quiz(productid, question, choice1, choice2, choice3, choice4, answer, explanation)"
+            + " SELECT productid, '문제', '보기1', '보기2', '보기3', '보기4', 1, '해설' FROM review WHERE reviewid = ?"
+            + " RETURNING candidateid",
+        Integer.class, reviewId);
+    jdbcTemplate
+        .update(
+            "INSERT INTO review_ai_quiz_source(candidateid, original_reviewid, reviewid, source_author, source_content)"
+                + " SELECT ?, reviewid, reviewid, userid, content FROM review WHERE reviewid = ?",
+            candidateId, reviewId);
   }
 
 }
