@@ -22,7 +22,7 @@
 
 <div id="Catalog">
 
-    <h2>${product.name}</h2>
+    <h2><c:out value="${product.name}" /></h2>
 
     <c:if test="${not product.active}"><p>현재 판매 중지된 상품입니다.</p></c:if>
     <table>
@@ -37,7 +37,7 @@
             <tr>
                 <td><a href="${pageContext.request.contextPath}/catalog/viewItem?itemId=${item.itemId}">${item.itemId}</a></td>
                 <td>${item.product.productId}</td>
-                <td>${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name}</td>
+                <td><c:out value="${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name}" /></td>
                 <td><fmt:formatNumber value="${item.listPrice}" pattern="$#,##0.00" /></td>
                 <td><a class="Button" href="${pageContext.request.contextPath}/cart/addItem?workingItemId=${item.itemId}">Add to Cart</a></td>
             </tr>
@@ -62,7 +62,7 @@
                 <tr><th>작성자</th><th>별점</th><th>내용</th><th>작성일</th><th>&nbsp;</th></tr>
                 <c:forEach var="review" items="${reviewList}">
                     <tr>
-                        <td>${review.userId}</td>
+                        <td><c:out value="${review.userId}" /></td>
                         <td><c:forEach begin="1" end="${review.star}">★</c:forEach></td>
                         <td><c:out value="${review.content}" /></td>
                         <td>${review.createdAt.toLocalDate()}</td>

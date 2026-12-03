@@ -31,7 +31,7 @@
         <c:forEach var="product" items="${productList}">
             <tr>
                 <td><a href="${pageContext.request.contextPath}/catalog/viewProduct?productId=${product.productId}">${product.productId}</a></td>
-                <td>${product.name}</td>
+                <td><c:out value="${product.name}" /></td>
             </tr>
         </c:forEach>
     </table>
