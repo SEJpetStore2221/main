@@ -331,7 +331,7 @@ class OrderControllerTest {
     cart.addItem(item, true);
     session.setAttribute("cart", cart);
 
-    QuizController.QuizSession quizSession = new QuizController.QuizSession(List.of("K9-BD-01"),
+    QuizController.QuizSession quizSession = new QuizController.QuizSession(List.of("K9-BD-01"), "j2ee",
         List.of(quiz(41), quiz(45)));
     quizSession.getQuestions().get(0).choose(1); // wrong first
     quizSession.getQuestions().get(0).choose(2);
@@ -371,7 +371,7 @@ class OrderControllerTest {
     item.setListPrice(java.math.BigDecimal.TEN);
     Cart cart = new Cart();
     cart.addItem(item, true);
-    QuizController.QuizSession questions = new QuizController.QuizSession(List.of("K9-BD-01"),
+    QuizController.QuizSession questions = new QuizController.QuizSession(List.of("K9-BD-01"), "j2ee",
         List.of(quiz(41), quiz(45), quiz(46)));
     questions.getQuestions().forEach(q -> q.choose(2));
     org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
