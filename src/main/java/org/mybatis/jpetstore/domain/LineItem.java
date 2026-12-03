@@ -39,6 +39,43 @@ public class LineItem implements Serializable {
   private BigDecimal unitPrice;
   /** The item. */
   private Item item;
+  private String productIdSnapshot;
+  private String productNameSnapshot;
+  private String optionNameSnapshot;
+  private boolean snapshotCaptured;
+
+  public String getProductIdSnapshot() {
+    return productIdSnapshot;
+  }
+
+  public void setProductIdSnapshot(String value) {
+    productIdSnapshot = value;
+  }
+
+  public String getProductNameSnapshot() {
+    return productNameSnapshot;
+  }
+
+  public void setProductNameSnapshot(String value) {
+    productNameSnapshot = value;
+  }
+
+  public String getOptionNameSnapshot() {
+    return optionNameSnapshot;
+  }
+
+  public void setOptionNameSnapshot(String value) {
+    optionNameSnapshot = value;
+  }
+
+  public boolean isSnapshotCaptured() {
+    return snapshotCaptured;
+  }
+
+  public void setSnapshotCaptured(boolean value) {
+    snapshotCaptured = value;
+  }
+
   /** The total. */
   private BigDecimal total;
 

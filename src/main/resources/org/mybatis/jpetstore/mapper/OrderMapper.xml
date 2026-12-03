@@ -21,7 +21,7 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.OrderMapper">
 
-  <cache />
+  <!-- Read current operational data after administrator changes. -->
 
   <select id="getOrder" resultType="Order">
     select
@@ -54,6 +54,7 @@
     FROM ORDERS, ORDERSTATUS
     WHERE ORDERS.ORDERID = #{value}
       AND ORDERS.ORDERID = ORDERSTATUS.ORDERID
+      AND ORDERSTATUS.LINENUM = (SELECT MAX(s.LINENUM) FROM ORDERSTATUS s WHERE s.ORDERID = ORDERS.ORDERID)
   </select>
 
   <select id="getOrdersByUsername" resultType="Order">
@@ -87,6 +88,7 @@
     FROM ORDERS, ORDERSTATUS
     WHERE ORDERS.USERID = #{value}
       AND ORDERS.ORDERID = ORDERSTATUS.ORDERID
+      AND ORDERSTATUS.LINENUM = (SELECT MAX(s.LINENUM) FROM ORDERSTATUS s WHERE s.ORDERID = ORDERS.ORDERID)
     ORDER BY ORDERDATE
   </select>
 

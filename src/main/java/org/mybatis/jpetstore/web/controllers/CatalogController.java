@@ -125,6 +125,10 @@ public class CatalogController {
   @GetMapping("/viewItem")
   public String viewItem(@RequestParam("itemId") String itemId, Model model) {
     Item item = catalogService.getItem(itemId);
+    if (item == null || item.getProduct() == null || !item.getProduct().isActive()) {
+      model.addAttribute("message", "판매 중지되었거나 존재하지 않는 상품입니다.");
+      return ERROR_VIEW;
+    }
     Product product = item.getProduct();
     model.addAttribute("item", item);
     model.addAttribute("product", product);

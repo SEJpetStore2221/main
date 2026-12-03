@@ -90,6 +90,7 @@ class CartControllerTest {
 
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setProduct(new org.mybatis.jpetstore.domain.Product());
     item.setListPrice(new java.math.BigDecimal("10.00"));
     when(catalogService.isItemInStock("EST-1")).thenReturn(true);
     when(catalogService.getItem("EST-1")).thenReturn(item);
@@ -103,25 +104,27 @@ class CartControllerTest {
   }
 
   /**
-   * Add item with existing id increments quantity without calling catalog.
+   * Add item with existing id checks current availability before incrementing.
    */
   @Test
-  void addItemWithExistingIdIncrementsQuantityWithoutCallingCatalog() {
+  void addItemWithExistingIdChecksAvailabilityBeforeIncrementing() {
     HttpSession session = mock(HttpSession.class);
     Model model = new ExtendedModelMap();
 
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setProduct(new org.mybatis.jpetstore.domain.Product());
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);
+    when(catalogService.getItem("EST-1")).thenReturn(item);
 
     String view = cartController.addItemToCart("EST-1", session, model);
 
     assertThat(view).isEqualTo("cart/Cart");
     assertThat(cart.getCartItemList().get(0).getQuantity()).isEqualTo(2);
-    org.mockito.Mockito.verifyNoInteractions(catalogService);
+    org.mockito.Mockito.verify(catalogService).getItem("EST-1");
   }
 
   /**
@@ -149,6 +152,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);
@@ -189,6 +193,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);
@@ -213,6 +218,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);
@@ -236,6 +242,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);

@@ -15,14 +15,67 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Map;
+
+import javax.servlet.http.HttpSession;
+
+import org.mybatis.jpetstore.service.AdminCatalogService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 public class AdminController {
-  @GetMapping({ "/admin", "/admin/" })
-  public String index(RedirectAttributes redirect) {
-    return "redirect:/admin/reviews";
+  private final AdminCatalogService service;
+
+  public AdminController(AdminCatalogService service) {
+    this.service = service;
+  }
+
+  @GetMapping({ "/admin", "/admin/", "/admin/dashboard" })
+  public String index(@RequestParam Map<String, String> p, HttpSession s, Model m) {
+    return report(p, s, m, true);
+  }
+
+  @GetMapping("/admin/sales")
+  public String sales(@RequestParam Map<String, String> p, HttpSession s, Model m) {
+    return report(p, s, m, false);
+  }
+
+  private String report(Map<String, String> p, HttpSession s, Model m, boolean dashboard) {
+    Object bean = s.getAttribute("accountBean");
+    if (!(bean instanceof AccountController.AccountSession))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    AccountController.AccountSession a = (AccountController.AccountSession) bean;
+    if (!a.isAuthenticated())
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    String from = p.getOrDefault("from", today.minusDays(29).toString()), to = p.getOrDefault("to", today.toString());
+    Map<String, Object> f = service.period(a.getAccount().getUsername(), from, to);
+    int page;
+    try {
+      page = Integer.parseInt(p.getOrDefault("page", "1"));
+      if (page < 1 || page > 1000000)
+        throw new NumberFormatException();
+    } catch (NumberFormatException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
+    }
+    Map<String, Object> report = service.report(a.getAccount().getUsername(), f, page);
+    m.addAllAttributes(report);
+    m.addAllAttributes(f);
+    int total = ((Number) report.get("rankingCount")).intValue();
+    m.addAttribute("page", AdminPageSupport.paginate(m, page, total));
+    m.addAttribute("today", today.toString());
+    m.addAttribute("weekFrom", today.minusDays(6).toString());
+    m.addAttribute("monthFrom", today.minusDays(29).toString());
+    m.addAttribute("dashboard", dashboard);
+    m.addAttribute("adminSection", dashboard ? "dashboard" : "sales");
+    m.addAttribute("adminTitle", dashboard ? "관리자 대시보드" : "주문 실적 통계");
+    m.addAttribute("adminStylesheet", "admin-operations.css");
+    return "admin/Reports";
   }
 }

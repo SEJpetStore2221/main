@@ -21,14 +21,14 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.ProductMapper">
 
-  <cache />
+  <!-- Administrator updates must be visible without a stale second-level cache. -->
 
   <select id="getProduct" resultType="Product">
     SELECT
       PRODUCTID,
       NAME,
       DESCN as description,
-      CATEGORY as categoryId
+      CATEGORY as categoryId, ACTIVE
     FROM PRODUCT
     WHERE PRODUCTID = #{productId}
   </select>
@@ -38,9 +38,9 @@
       PRODUCTID,
       NAME,
       DESCN as description,
-      CATEGORY as categoryId
+      CATEGORY as categoryId, ACTIVE
     FROM PRODUCT
-    WHERE CATEGORY = #{value}
+    WHERE CATEGORY = #{value} AND active=true
   </select>
 
   <select id="searchProductList" resultType="Product">
@@ -48,9 +48,9 @@
       PRODUCTID,
       NAME,
       DESCN as description,
-      CATEGORY as categoryId
+      CATEGORY as categoryId, ACTIVE
     from PRODUCT
-    WHERE lower(name) like #{value}
+    WHERE lower(name) like #{value} AND active=true
   </select>
 
 </mapper>

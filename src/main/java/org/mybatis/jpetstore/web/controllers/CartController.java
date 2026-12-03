@@ -98,13 +98,17 @@ public class CartController {
       model.addAttribute("message", "Invalid item ID: cannot add item to cart.");
       return ERROR_VIEW;
     }
+    Item current = catalogService.getItem(workingItemId);
+    if (current == null || current.getProduct() == null || !current.getProduct().isActive()) {
+      model.addAttribute("message", "판매 중지되었거나 존재하지 않는 상품입니다.");
+      return ERROR_VIEW;
+    }
     Cart cart = getCart(session);
     if (cart.containsItemId(workingItemId)) {
       cart.incrementQuantityByItemId(workingItemId);
     } else {
       boolean isInStock = catalogService.isItemInStock(workingItemId);
-      Item item = catalogService.getItem(workingItemId);
-      cart.addItem(item, isInStock);
+      cart.addItem(current, isInStock);
     }
     model.addAttribute("cart", cart);
     return "cart/Cart";

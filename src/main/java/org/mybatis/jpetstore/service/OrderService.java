@@ -43,6 +43,18 @@ public class OrderService {
   private final SequenceMapper sequenceMapper;
   /** The line item mapper. */
   private final LineItemMapper lineItemMapper;
+  @org.springframework.beans.factory.annotation.Autowired
+  private QuizService quizService;
+
+  @Transactional
+  public void placeOrder(Order order, List<org.mybatis.jpetstore.domain.QuizResult> results) {
+    insertOrder(order);
+    java.util.Set<String> products = order.getLineItems().stream()
+        .map(org.mybatis.jpetstore.domain.LineItem::getProductIdSnapshot).collect(java.util.stream.Collectors.toSet());
+    quizService.validateForCheckout(products, results);
+    results.forEach(result -> result.setOrderId(order.getOrderId()));
+    quizService.saveQuizResults(results);
+  }
 
   /**
    * Instantiates a new order service.
@@ -72,18 +84,55 @@ public class OrderService {
    */
   @Transactional
   public void insertOrder(Order order) {
+    if (order.getLineItems().isEmpty())
+      throw conflict("주문 상품이 없습니다.");
+    Map<String, Integer> requested = new java.util.TreeMap<>();
+    for (org.mybatis.jpetstore.domain.LineItem line : order.getLineItems()) {
+      if (line.getQuantity() <= 0 || line.getQuantity() > 1000000)
+        throw conflict("주문 수량을 확인하세요.");
+      requested.merge(line.getItemId(), line.getQuantity(), Math::addExact);
+    }
+    Map<String, Integer> previous = new java.util.HashMap<>();
+    java.math.BigDecimal calculated = java.math.BigDecimal.ZERO;
+    for (String itemId : requested.keySet()) {
+      Item current = itemMapper.lockSaleItem(itemId);
+      if (current == null || current.getProduct() == null || !current.getProduct().isActive()
+          || current.getListPrice() == null)
+        throw conflict("판매 중지되었거나 존재하지 않는 상품입니다.");
+      if (current.getBaseQuizCount() < 3 || current.isQuizReviewRequired())
+        throw conflict("구매 전 기본 퀴즈 준비가 완료되지 않은 상품입니다.");
+      Integer stock = itemMapper.lockInventory(itemId);
+      if (stock == null || stock < requested.get(itemId))
+        throw conflict("재고가 부족합니다. 장바구니의 수량을 확인하세요.");
+      previous.put(itemId, stock);
+      for (org.mybatis.jpetstore.domain.LineItem line : order.getLineItems())
+        if (itemId.equals(line.getItemId())) {
+          if (line.getUnitPrice() == null || current.getListPrice().compareTo(line.getUnitPrice()) != 0)
+            throw conflict("상품 가격이 변경되었습니다. 장바구니에서 삭제 후 다시 담아 주세요.");
+          line.setProductIdSnapshot(current.getProduct().getProductId());
+          line.setProductNameSnapshot(current.getProduct().getName());
+          line.setOptionNameSnapshot(java.util.stream.Stream
+              .of(current.getAttribute1(), current.getAttribute2(), current.getAttribute3(), current.getAttribute4(),
+                  current.getAttribute5())
+              .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(" ")));
+          line.setSnapshotCaptured(true);
+          calculated = calculated.add(line.getUnitPrice().multiply(java.math.BigDecimal.valueOf(line.getQuantity())));
+        }
+    }
+    if (calculated.compareTo(new java.math.BigDecimal("99999999.99")) > 0)
+      throw conflict("주문 총액이 허용 한도($99,999,999.99)를 초과합니다. 주문 수량을 줄여 주세요.");
+    order.setTotalPrice(calculated);
     order.setOrderId(getNextId("ordernum"));
-    order.getLineItems().forEach(lineItem -> {
-      String itemId = lineItem.getItemId();
-      Integer increment = lineItem.getQuantity();
-      Map<String, Object> param = new HashMap<>(2);
-      param.put("itemId", itemId);
-      param.put("increment", increment);
-      itemMapper.updateInventoryQuantity(param);
-    });
+    for (String itemId : requested.keySet()) {
+      if (itemMapper.updateInventoryQuantity(Map.of("itemId", itemId, "increment", requested.get(itemId))) != 1)
+        throw conflict("재고가 변경되었습니다. 수량을 확인하고 다시 시도하세요.");
+    }
 
     orderMapper.insertOrder(order);
     orderMapper.insertOrderStatus(order);
+    for (String itemId : requested.keySet())
+      itemMapper.recordOrderStock(itemId, order.getOrderId(), previous.get(itemId),
+          previous.get(itemId) - requested.get(itemId), order.getUsername());
     order.getLineItems().forEach(lineItem -> {
       lineItem.setOrderId(order.getOrderId());
       lineItemMapper.insertLineItem(lineItem);
@@ -132,6 +181,7 @@ public class OrderService {
    *
    * @return the next id
    */
+  @Transactional
   public int getNextId(String name) {
     Sequence sequence = sequenceMapper.getSequence(new Sequence(name, -1));
     if (sequence == null) {
@@ -143,4 +193,8 @@ public class OrderService {
     return sequence.getNextId();
   }
 
+  private org.springframework.web.server.ResponseStatusException conflict(String message) {
+    return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+        message);
+  }
 }

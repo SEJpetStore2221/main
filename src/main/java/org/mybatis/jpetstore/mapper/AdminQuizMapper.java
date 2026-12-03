@@ -61,4 +61,18 @@ public interface AdminQuizMapper {
   void insertSource(@Param("candidateId") int candidateId, @Param("review") Review review);
 
   List<ReviewQuizCandidate> getApprovedByProduct(String productId);
+
+  boolean isCurrentApproval(int candidateId);
+
+  Long lockProductContent(String productId);
+
+  void markReviewedContent(int candidateId);
+
+  void publishCandidate(org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate);
+
+  void refreshPublished(org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate);
+
+  void markReviewQuiz(int quizId);
+
+  Integer lockPublication(int quizId);
 }

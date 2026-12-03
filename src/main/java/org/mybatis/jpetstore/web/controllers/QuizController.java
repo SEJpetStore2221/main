@@ -81,7 +81,12 @@ public class QuizController {
     QuizSession quizSession = getCurrentQuizSession(session, cart);
     if (quizSession == null) {
       List<String> productIds = getProductIds(cart);
-      quizSession = new QuizSession(productIds, quizService.createQuiz(productIds));
+      try {
+        quizSession = new QuizSession(productIds, quizService.createQuiz(productIds));
+      } catch (org.springframework.web.server.ResponseStatusException ex) {
+        model.addAttribute("message", ex.getReason());
+        return ERROR_VIEW;
+      }
       session.setAttribute(QUIZ_SESSION, quizSession);
     }
     model.addAttribute(QUIZ_SESSION, quizSession);
@@ -273,7 +278,9 @@ public class QuizController {
     }
 
     public boolean isPassed() {
-      return getSolvedCount() == questions.size();
+      return !questions.isEmpty() && !productIds.isEmpty()
+          && productIds.stream().allMatch(id -> questions.stream().anyMatch(q -> id.equals(q.getProductId())))
+          && getSolvedCount() == questions.size();
     }
 
     /**

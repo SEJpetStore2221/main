@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.mybatis.jpetstore.mapper.AdminOperationsMapper">
+ <sql id="orderFrom">
+  FROM orders o LEFT JOIN orderstatus s ON s.orderid=o.orderid
+  AND s.linenum=(SELECT max(x.linenum) FROM orderstatus x WHERE x.orderid=o.orderid)
+ </sql>
+ <sql id="orderFilter">
+  <where>
+   <if test='status != "ALL"'>s.status=#{status}</if>
+   <if test='query != ""'>AND (position(lower(#{query}) in lower(o.userid)) > 0
+    OR position(#{query} in cast(o.orderid as text)) > 0
+    OR position(lower(#{query}) in lower(o.shiptofirstname || ' ' || o.shiptolastname)) > 0)</if>
+   <if test='productId != null and productId != ""'>AND EXISTS(SELECT 1 FROM lineitem l LEFT JOIN item i ON i.itemid=l.itemid WHERE l.orderid=o.orderid AND coalesce(l.productid_snapshot,i.productid)=#{productId})</if>
+   <if test='from != ""'>AND o.orderdate &gt;= cast(#{from} as date)</if>
+   <if test='to != ""'>AND o.orderdate &lt; cast(#{to} as date) + interval '1 day'</if>
+  </where>
+ </sql>
+ <select id="orders" resultType="Order">
+  SELECT o.orderid, o.userid AS username, o.orderdate, o.totalprice, coalesce(s.status,'UNKNOWN') AS status
+  <include refid="orderFrom"/><include refid="orderFilter"/>
+  ORDER BY <choose><when test='sort == "OLD"'>o.orderdate ASC, o.orderid ASC</when>
+   <when test='sort == "AMOUNT"'>o.totalprice DESC, o.orderid DESC</when>
+   <otherwise>o.orderdate DESC, o.orderid DESC</otherwise></choose> LIMIT 20 OFFSET #{offset}
+ </select>
+ <select id="countOrders" resultType="int">SELECT count(*) <include refid="orderFrom"/><include refid="orderFilter"/></select>
+ <select id="order" resultType="Order">
+  SELECT o.orderid,o.userid AS username,o.orderdate,o.totalprice,coalesce(s.status,'UNKNOWN') AS status,o.courier,
+   o.shipaddr1 AS shipAddress1,o.shipaddr2 AS shipAddress2,o.shipcity,o.shipstate,o.shipzip,o.shipcountry,
+   o.shiptofirstname,o.shiptolastname
+  <include refid="orderFrom"/> WHERE o.orderid=#{value}
+ </select>
+ <select id="lockOrder" resultType="int">SELECT orderid FROM orders WHERE orderid=#{value} FOR UPDATE</select>
+ <update id="changeOrder">
+  UPDATE orderstatus SET status=#{status}, timestamp=clock_timestamp()
+  WHERE orderid=#{id} AND linenum=(SELECT max(x.linenum) FROM orderstatus x WHERE x.orderid=#{id})
+ </update>
+ <insert id="orderEvent">INSERT INTO admin_order_event(orderid,previous_status,next_status,actor,reason)
+  VALUES(#{id},#{previous},#{next},#{actor},#{reason})</insert>
+ <select id="orderLines" resultType="map">
+  SELECT l.itemid AS "itemId",coalesce(l.productname_snapshot,p.name) AS "productName", coalesce(l.optionname_snapshot,i.attr1) AS option,l.quantity,l.unitprice AS "unitPrice",
+   l.quantity*l.unitprice AS subtotal FROM lineitem l LEFT JOIN item i ON i.itemid=l.itemid
+   LEFT JOIN product p ON p.productid=i.productid WHERE l.orderid=#{value} ORDER BY l.linenum
+ </select>
+ <select id="orderHistory" resultType="map">
+  SELECT previous_status AS "previousStatus",next_status AS "nextStatus",actor,reason,
+   to_char(created_at,'YYYY-MM-DD HH24:MI:SS') AS "createdAt"
+  FROM admin_order_event WHERE orderid=#{value} ORDER BY id DESC LIMIT 100
+ </select>
+ <sql id="stockFrom">FROM inventory v JOIN item i ON i.itemid=v.itemid JOIN product p ON p.productid=i.productid</sql>
+ <sql id="stockFilter">
+  <where>
+   <if test='status == "OUT"'>v.qty &lt;= 0</if>
+   <if test='status == "LOW"'>v.qty BETWEEN 1 AND 10</if>
+   <if test='status == "AVAILABLE"'>v.qty > 10</if>
+   <if test='query != ""'>AND (position(lower(#{query}) in lower(p.name)) > 0
+    OR position(lower(#{query}) in lower(i.itemid)) > 0
+    OR position(lower(#{query}) in lower(i.productid)) > 0)</if>
+  </where>
+ </sql>
+ <sql id="stockColumns">v.itemid AS "itemId",v.qty,v.version,p.name AS "productName",i.productid AS "productId",
+  i.attr1 AS option,i.listprice AS price,p.category</sql>
+ <select id="inventory" resultType="map">
+  SELECT <include refid="stockColumns"/> <include refid="stockFrom"/><include refid="stockFilter"/>
+  ORDER BY <choose><when test='sort == "NAME"'>p.name,i.itemid</when>
+   <when test='sort == "HIGH"'>v.qty DESC,i.itemid</when><otherwise>v.qty,i.itemid</otherwise></choose>
+  LIMIT 20 OFFSET #{offset}
+ </select>
+ <select id="countInventory" resultType="int">SELECT count(*) <include refid="stockFrom"/><include refid="stockFilter"/></select>
+ <select id="stock" resultType="map">SELECT <include refid="stockColumns"/> <include refid="stockFrom"/> WHERE v.itemid=#{value}</select>
+ <select id="lockStock" resultType="map">SELECT qty,version FROM inventory WHERE itemid=#{value} FOR UPDATE</select>
+ <update id="changeStock">UPDATE inventory SET qty=#{qty},version=version+1 WHERE itemid=#{id} AND version=#{version}</update>
+ <insert id="stockEvent">INSERT INTO admin_inventory_event(itemid,previous_qty,next_qty,actor,reason)
+  VALUES(#{id},#{previous},#{next},#{actor},#{reason})</insert>
+ <select id="stockHistory" resultType="map">
+  SELECT previous_qty AS "previousQty",next_qty AS "nextQty",actor,reason,event_type AS "eventType",orderid AS "orderId",
+   to_char(created_at,'YYYY-MM-DD HH24:MI:SS') AS "createdAt"
+  FROM admin_inventory_event WHERE itemid=#{value} ORDER BY id DESC LIMIT 100
+ </select>
+ <select id="orderSummary" resultType="map">SELECT count(*) AS orders,coalesce(sum(o.totalprice),0) AS amount <include refid="orderFrom"/><include refid="orderFilter"/></select>
+</mapper>
