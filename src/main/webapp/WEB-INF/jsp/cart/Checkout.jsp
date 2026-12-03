@@ -42,8 +42,8 @@
                         <tr>
                             <td><a href="${pageContext.request.contextPath}/catalog/viewItem?itemId=${cartItem.item.itemId}">${cartItem.item.itemId}</a></td>
                             <td>${cartItem.item.product.productId}</td>
-                            <td>${cartItem.item.attribute1} ${cartItem.item.attribute2} ${cartItem.item.attribute3} ${cartItem.item.attribute4}
-                                ${cartItem.item.attribute5} ${cartItem.item.product.name}</td>
+                            <td><c:out value="${cartItem.item.attribute1} ${cartItem.item.attribute2}
+                                ${cartItem.item.attribute3} ${cartItem.item.attribute4} ${cartItem.item.attribute5} ${cartItem.item.product.name}" /></td>
                             <td>${cartItem.inStock}</td>
                             <td>${cartItem.quantity}</td>
                             <td><fmt:formatNumber value="${cartItem.item.listPrice}" pattern="$#,##0.00" /></td>
