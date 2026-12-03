@@ -78,4 +78,12 @@
     ORDER BY O.ORDERID DESC, P.NAME
   </select>
 
+  <select id="getAnsweredQuizIdList" resultType="int">
+    SELECT R.QUIZID
+    FROM QUIZ_RESULT R
+    JOIN ORDERS O ON O.ORDERID = R.ORDERID
+    WHERE O.USERID = #{username}
+      AND R.PRODUCTID = #{productId}
+  </select>
+
 </mapper>
