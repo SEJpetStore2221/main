@@ -13,8 +13,10 @@
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
  */
-/* 관리자 챗봇 패널 (admin/common/AdminAssistant.jsp). 질문을 POST /admin/assistant/chat 으로 보내고 답을 보여 준다.
- * 답에 나온 품목 ID(EST-숫자)는 재고 관리 상세 화면 링크로 바꾼다. 대화와 열림 상태는 탭을 닫을 때까지 유지한다 (sessionStorage). */
+/* 관리자 AI 챗봇 패널 (admin/common/AdminAssistant.jsp). 질문을 POST /admin/assistant/chat 으로 보내고 답을 보여 준다.
+ * 답에 나온 품목 ID(EST-숫자)는 재고 관리 상세 화면 링크로 바꾼다.
+ * 대화와 열림 상태는 로그인한 관리자 계정의 것으로만 탭을 닫을 때까지 유지한다 (sessionStorage).
+ * 로그아웃하거나 같은 탭에서 다른 관리자로 로그인하면 이전 대화를 지운다. */
 (function () {
   'use strict';
 
@@ -23,6 +25,7 @@
     return;
   }
   var contextPath = root.getAttribute('data-context-path') || '';
+  var user = root.getAttribute('data-user') || '';
   var panel = root.querySelector('.aa-panel');
   var toggle = root.querySelector('.aa-toggle');
   var log = root.querySelector('.aa-log');
@@ -30,8 +33,29 @@
   var input = root.querySelector('#admin-assistant-input');
   var STORE = 'adminAssistantLog';
   var OPEN = 'adminAssistantOpen';
+  var OWNER = 'adminAssistantOwner';
   var MAX_SAVED = 30;
   var busy = false;
+
+  function forget() {
+    try {
+      sessionStorage.removeItem(STORE);
+      sessionStorage.removeItem(OPEN);
+      sessionStorage.removeItem(OWNER);
+    } catch (e) {
+      // 무시
+    }
+  }
+
+  /* 저장된 대화가 지금 로그인한 관리자의 것이 아니면 지우고, 이 관리자의 것으로 표시한다 */
+  try {
+    if (sessionStorage.getItem(OWNER) !== user) {
+      forget();
+      sessionStorage.setItem(OWNER, user);
+    }
+  } catch (e) {
+    // sessionStorage 를 쓸 수 없으면 대화를 저장하지 않는다
+  }
 
   function saved() {
     try {
@@ -163,6 +187,10 @@
       setOpen(false);
       toggle.focus();
     }
+  });
+  /* 로그아웃하면 이 관리자의 대화를 남기지 않는다 */
+  Array.prototype.forEach.call(document.querySelectorAll('a[href*="/account/signoff"]'), function (link) {
+    link.addEventListener('click', forget);
   });
 
   saved().forEach(show);

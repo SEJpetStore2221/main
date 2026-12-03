@@ -16,14 +16,16 @@
 
 --%>
 <%@ page pageEncoding="UTF-8" %>
-<%-- 관리자 챗봇 패널 (재고 현황, 발주 추천, 판매 순위 질문). 동작은 js/admin-assistant.js, API 는 AdminAssistantController --%>
+<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%-- 관리자 AI 챗봇 패널 (재고 현황, 발주 추천, 판매 순위 질문). 동작은 js/admin-assistant.js, API 는 AdminAssistantController --%>
+<%-- data-user: 대화 기록은 로그인한 관리자 계정별로 따로 보관한다 (다른 관리자로 로그인하면 이전 대화를 지운다) --%>
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/admin-assistant.css?v=${applicationScope.assetVersion}"/>
-<div id="admin-assistant" data-context-path="${pageContext.request.contextPath}">
-    <section class="aa-panel" id="admin-assistant-panel" aria-label="재고 비서" hidden>
+<div id="admin-assistant" data-context-path="${pageContext.request.contextPath}" data-user="<c:out value='${sessionScope.accountBean.account.username}'/>">
+    <section class="aa-panel" id="admin-assistant-panel" aria-label="관리자 AI 챗봇" hidden>
         <header class="aa-header">
-            <strong>재고 비서</strong>
+            <strong>관리자 AI 챗봇</strong>
             <span>재고·발주·판매 현황을 물어보세요</span>
-            <button type="button" class="aa-close" aria-label="재고 비서 닫기">×</button>
+            <button type="button" class="aa-close" aria-label="관리자 AI 챗봇 닫기">×</button>
         </header>
         <div class="aa-log" role="log" aria-live="polite"></div>
         <div class="aa-suggestions">
@@ -38,6 +40,6 @@
             <button type="submit">보내기</button>
         </form>
     </section>
-    <button type="button" class="aa-toggle" aria-controls="admin-assistant-panel" aria-expanded="false">재고 비서</button>
+    <button type="button" class="aa-toggle" aria-controls="admin-assistant-panel" aria-expanded="false">관리자 AI 챗봇</button>
 </div>
 <script src="${pageContext.request.contextPath}/js/admin-assistant.js?v=${applicationScope.assetVersion}" charset="UTF-8"></script>
