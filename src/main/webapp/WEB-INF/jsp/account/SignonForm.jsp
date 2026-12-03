@@ -26,6 +26,7 @@
         <input type="submit" name="signon" value="Login" />
 
     </form>
+    <p><a href="${pageContext.request.contextPath}/account/admin">관리자 로그인 →</a></p>
     Need a user name and password? <a href="${pageContext.request.contextPath}/account/new">Register Now!</a>
 </div>
 

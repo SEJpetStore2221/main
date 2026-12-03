@@ -37,7 +37,7 @@ public class AdminAccessInterceptor implements HandlerInterceptor {
     Object value = session == null ? null : session.getAttribute("accountBean");
     if (!(value instanceof AccountController.AccountSession)
         || !((AccountController.AccountSession) value).isAuthenticated()) {
-      response.sendRedirect(request.getContextPath() + "/account");
+      response.sendRedirect(request.getContextPath() + "/account/admin");
       return false;
     }
     String username = ((AccountController.AccountSession) value).getAccount().getUsername();

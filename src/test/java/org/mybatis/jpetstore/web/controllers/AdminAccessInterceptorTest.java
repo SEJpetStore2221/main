@@ -52,9 +52,9 @@ class AdminAccessInterceptorTest {
 
   @Test
   void anonymousRoutesRequireLogin() throws Exception {
-    mvc.perform(get("/admin")).andExpect(redirectedUrl("/account"));
-    mvc.perform(get("/admin/")).andExpect(redirectedUrl("/account"));
-    mvc.perform(get("/admin/future")).andExpect(redirectedUrl("/account"));
+    mvc.perform(get("/admin")).andExpect(redirectedUrl("/account/admin"));
+    mvc.perform(get("/admin/")).andExpect(redirectedUrl("/account/admin"));
+    mvc.perform(get("/admin/future")).andExpect(redirectedUrl("/account/admin"));
     verifyNoInteractions(access);
   }
 

@@ -17,6 +17,9 @@ package org.mybatis.jpetstore.web.controllers;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 import javax.servlet.http.HttpSession;
@@ -54,12 +57,14 @@ public class AdminController {
     if (!a.isAuthenticated())
       throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
-    String from = p.getOrDefault("from", today.minusDays(29).toString()), to = p.getOrDefault("to", today.toString());
+    String from = p.getOrDefault("from", today.minusDays(6).toString()), to = p.getOrDefault("to", today.toString());
     Map<String, Object> f = service.period(a.getAccount().getUsername(), from, to);
     int page;
+    int dailyPage;
     try {
       page = Integer.parseInt(p.getOrDefault("page", "1"));
-      if (page < 1 || page > 1000000)
+      dailyPage = Integer.parseInt(p.getOrDefault("dailyPage", "1"));
+      if (page < 1 || page > 1000000 || dailyPage < 1 || dailyPage > 1000000)
         throw new NumberFormatException();
     } catch (NumberFormatException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
@@ -67,6 +72,19 @@ public class AdminController {
     Map<String, Object> report = service.report(a.getAccount().getUsername(), f, page);
     m.addAllAttributes(report);
     m.addAllAttributes(f);
+    List<?> daily = (List<?>) report.getOrDefault("daily", Collections.emptyList());
+    List<?> newestFirst = new ArrayList<>(daily);
+    Collections.reverse(newestFirst);
+    int dailyPages = Math.max(1, (daily.size() + 19) / 20);
+    dailyPage = Math.min(dailyPage, dailyPages);
+    int start = (dailyPage - 1) * 20, end = Math.min(start + 20, daily.size());
+    m.addAttribute("dailyRows", newestFirst.subList(start, end));
+    m.addAttribute("dailyPage", dailyPage);
+    m.addAttribute("dailyPages", dailyPages);
+    m.addAttribute("dailyCount", daily.size());
+    m.addAttribute("dailyStart", daily.isEmpty() ? 0 : start + 1);
+    m.addAttribute("dailyEnd", end);
+    m.addAttribute("dailyOpen", p.containsKey("dailyPage"));
     int total = ((Number) report.get("rankingCount")).intValue();
     m.addAttribute("page", AdminPageSupport.paginate(m, page, total));
     m.addAttribute("today", today.toString());

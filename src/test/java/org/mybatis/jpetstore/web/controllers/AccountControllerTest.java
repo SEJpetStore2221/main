@@ -33,8 +33,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.service.AccountService;
+import org.mybatis.jpetstore.service.AdminAccessService;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -53,6 +55,9 @@ class AccountControllerTest {
   /** The quiz service. */
   @Mock
   private QuizService quizService;
+
+  @Mock
+  private AdminAccessService adminAccessService;
 
   /** The account controller. */
   @InjectMocks
@@ -216,5 +221,45 @@ class AccountControllerTest {
     assertThat(model.asMap()).doesNotContainKey("account");
     assertThat(model.asMap()).containsKey("languages");
     assertThat(model.asMap()).containsKey("categories");
+  }
+
+  @Test
+  void adminLoginRequiresRoleBeforeCreatingSession() {
+    Account account = new Account();
+    account.setUsername("user");
+    when(accountService.getAccount("user", "pw")).thenReturn(account);
+    MockHttpSession session = new MockHttpSession();
+    Model model = new ExtendedModelMap();
+    assertThat(accountController.adminSignon("user", "pw", session, model)).isEqualTo("account/AdminSignonForm");
+    assertThat(session.getAttribute("accountBean")).isNull();
+    assertThat(model.asMap()).containsKey("message");
+    org.mockito.Mockito.verifyNoInteractions(catalogService);
+  }
+
+  @Test
+  void adminLoginUsesExistingCredentialsAndRedirectsToDashboard() {
+    Account account = new Account();
+    account.setUsername("admin");
+    account.setPassword("pw");
+    account.setFavouriteCategoryId("FISH");
+    when(accountService.getAccount("admin", "pw")).thenReturn(account);
+    when(adminAccessService.isAdmin("admin")).thenReturn(true);
+    when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
+    MockHttpSession session = new MockHttpSession();
+    assertThat(accountController.adminSignon("admin", "pw", session, new ExtendedModelMap()))
+        .isEqualTo("redirect:/admin/");
+    AccountController.AccountSession login = (AccountController.AccountSession) session.getAttribute("accountBean");
+    assertThat(login.isAuthenticated()).isTrue();
+    assertThat(login.getAccount().getPassword()).isNull();
+  }
+
+  @Test
+  void invalidAdminCredentialsStayOnAdminEntry() {
+    MockHttpSession session = new MockHttpSession();
+    assertThat(accountController.adminSignon("bad", "bad", session, new ExtendedModelMap()))
+        .isEqualTo("account/AdminSignonForm");
+    assertThat(session.getAttribute("accountBean")).isNull();
+    org.mockito.Mockito.verifyNoInteractions(adminAccessService);
+    assertThat(accountController.adminSignonForm()).isEqualTo("account/AdminSignonForm");
   }
 }
