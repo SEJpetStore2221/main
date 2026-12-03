@@ -119,6 +119,8 @@ public class OrderService {
           calculated = calculated.add(line.getUnitPrice().multiply(java.math.BigDecimal.valueOf(line.getQuantity())));
         }
     }
+    if (calculated.compareTo(new java.math.BigDecimal("99999999.99")) > 0)
+      throw conflict("주문 총액이 허용 한도($99,999,999.99)를 초과합니다. 주문 수량을 줄여 주세요.");
     order.setTotalPrice(calculated);
     order.setOrderId(getNextId("ordernum"));
     for (String itemId : requested.keySet()) {

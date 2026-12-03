@@ -351,4 +351,18 @@ class AdminFlowIntegrationTest {
     assertThat(db.queryForObject("select count(*) from admin_inventory_event", Integer.class)).isZero();
   }
 
+  @Test
+  void oversizedOrderAmountIsRejectedBeforeAnyDatabaseWrite() {
+    db.update("update item set listprice=99999999.99 where itemid='EST-1'");
+    Order excessive = order(2);
+    List<QuizResult> solved = results(quizzes.createQuiz(List.of("FI-SW-01")));
+    int nextId = db.queryForObject("select nextid from sequence where name='ordernum'", Integer.class);
+    assertThatThrownBy(() -> orders.placeOrder(excessive, solved)).isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("주문 총액");
+    assertThat(items.getInventoryQuantity("EST-1")).isEqualTo(20);
+    assertThat(db.queryForObject("select count(*) from orders", Integer.class)).isZero();
+    assertThat(db.queryForObject("select count(*) from admin_inventory_event", Integer.class)).isZero();
+    assertThat(db.queryForObject("select nextid from sequence where name='ordernum'", Integer.class)).isEqualTo(nextId);
+  }
+
 }
