@@ -66,8 +66,6 @@ public class PetCareService {
     INTENT_KEYWORDS = List.copyOf(keywords);
   }
 
-  static final String DISCLAIMER = "※ 공개 자료를 요약한 일반 정보예요. 건강 문제는 꼭 수의사와 상담하세요.";
-
   private final ProductEmbeddingMapper productEmbeddingMapper;
   private final ClaudeAnswerWriter answerWriter;
 
@@ -129,12 +127,15 @@ public class PetCareService {
     }
     // 답변 문장은 Claude 가 위 정보만 근거로 질문에 맞게 쓴다. 쓸 수 없으면 정리한 정보를 그대로 보여준다
     String answer = answerWriter == null ? reply.toString()
-        : answerWriter.write(question, reference.toString()).orElse(reply.toString());
+        : answerWriter.write(question,
+            (asksWhy(question) ? "질문은 이 동물이 왜 (질문에 나온 상황에서) 키우기 좋은지 묻는다. 아래 특징과 키우는 법에서 근거를 골라 이유를 설명한다.\n" : "")
+                + reference)
+            .orElse(reply.toString());
     if (ClaudeAnswerWriter.isOffTopic(answer)) {
       // 동물 이름이 나온 질문이라 보통 일어나지 않지만, Claude 가 관계없다고 보면 정리한 정보를 그대로 보여준다
       answer = reply.toString();
     }
-    return new ChatReply("ok", answer + "\n\n" + DISCLAIMER, productLinks, null, sources);
+    return new ChatReply("ok", answer + "\n\n" + ChatbotMessages.CARE_DISCLAIMER, productLinks, null, sources);
   }
 
   /** 질문에 나온 주제만. 아무 주제도 없으면 네 가지 모두. */
@@ -149,7 +150,25 @@ public class PetCareService {
         }
       }
     }
+    // "왜 키우기 좋아?" → 근거가 되는 특징과 키우는 법
+    if (asksWhy(normalized)) {
+      for (Topic topic : List.of(Topic.TRAITS, Topic.CARE)) {
+        if (!topics.contains(topic)) {
+          topics.add(topic);
+        }
+      }
+    }
     return topics.isEmpty() ? List.of(Topic.values()) : topics;
+  }
+
+  static boolean asksWhy(String question) {
+    String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    for (String word : ChatIntentClassifier.REASON_WORDS) {
+      if (normalized.contains(word)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static String textOf(PetCareGuide.Entry entry, Topic topic) {

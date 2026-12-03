@@ -81,7 +81,7 @@ class ChatInputGuardTest {
   @Test
   void aiRateLimitAnswersWithRetryMessage() {
     org.mybatis.jpetstore.web.controllers.ChatbotController controller = new org.mybatis.jpetstore.web.controllers.ChatbotController(
-        null, null, null, null, null, null, guard, null);
+        null, null, null, null, null, null, guard, null, null);
     assertThat(controller.handleRateLimited(new ChatbotRateLimitedException("HTTP 429"))).containsEntry("reply",
         "질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.");
   }

@@ -69,11 +69,11 @@ public class ChatInputGuard {
       "<iframe", "<img", "<svg", "unionselect", "droptable", "deletefrom", "insertinto", "updateset", "';--", "\";--",
       "or1=1", "'or'1'='1", "${", "#{", "{{", "<%", "../", "/etc/passwd", "cmd.exe", "rm-rf");
 
-  public static final String INJECTION_REPLY = "챗봇의 규칙이나 설정을 바꾸려는 요청에는 답할 수 없어요. 반려동물이나 상품에 대해 물어봐 주세요.";
-  public static final String SECRET_REPLY = "API 키, 비밀번호, 개인정보 같은 민감한 정보는 알려드릴 수 없어요.";
-  public static final String CODE_REPLY = "질문에 코드나 특수한 명령어가 들어 있어 처리할 수 없어요. 일반 문장으로 질문해 주세요.";
-  public static final String TOO_LONG_REPLY = "질문이 너무 길어요. " + MAX_LENGTH + "자 이내로 줄여서 물어봐 주세요.";
-  public static final String TOO_MANY_REPLY = "질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.";
+  public static final String INJECTION_REPLY = ChatbotMessages.BLOCKED_INJECTION;
+  public static final String SECRET_REPLY = ChatbotMessages.BLOCKED_SECRET;
+  public static final String CODE_REPLY = ChatbotMessages.BLOCKED_CODE;
+  public static final String TOO_LONG_REPLY = ChatbotMessages.tooLong(MAX_LENGTH);
+  public static final String TOO_MANY_REPLY = ChatbotMessages.TOO_MANY;
 
   /** 문제가 없으면 null, 막아야 하면 사용자에게 보여줄 답변. */
   public String check(String message) {

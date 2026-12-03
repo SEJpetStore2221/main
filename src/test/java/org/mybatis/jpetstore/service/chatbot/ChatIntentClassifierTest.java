@@ -95,6 +95,16 @@ class ChatIntentClassifierTest {
   }
 
   @Test
+  void cartAndReasonQuestions() {
+    assertThat(classifier.classify("장바구니에 뭐 담았어?")).isEqualTo(Intent.CART);
+    assertThat(classifier.classify("내 장바구니 내역 보여줘")).isEqualTo(Intent.CART);
+    // 담아 달라는 말은 가격/수량 + [장바구니 담기] 버튼
+    assertThat(classifier.classify("푸들 장바구니에 담아줘")).isEqualTo(Intent.PRICE_STOCK);
+    assertThat(classifier.classify("왜 핀치가 아파트에 좋아?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("불독 장점이 뭐야?")).isEqualTo(Intent.CARE);
+  }
+
+  @Test
   void blankGoesToProduct() {
     assertThat(classifier.classify(null)).isEqualTo(Intent.PRODUCT);
     assertThat(classifier.classify("")).isEqualTo(Intent.PRODUCT);

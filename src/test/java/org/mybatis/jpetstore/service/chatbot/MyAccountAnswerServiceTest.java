@@ -58,7 +58,7 @@ class MyAccountAnswerServiceTest {
   @Test
   void requiresLogin() {
     ChatReply reply = service.answer("내 주문 내역", null);
-    assertThat(reply.getReply()).isEqualTo(MyAccountAnswerService.LOGIN_REQUIRED);
+    assertThat(reply.getReply()).isEqualTo(ChatbotMessages.LOGIN_REQUIRED);
     assertThat(reply.getLinks()).extracting("url").containsExactly("/account");
     verifyNoInteractions(orderService, quizService, answerWriter);
   }

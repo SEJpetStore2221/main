@@ -52,7 +52,47 @@ final class KoreanProductNames {
     NAMES.put("RP-SN-01", List.of("방울뱀"));
   }
 
+  /** 동물 종류 (DB 카테고리) → 답변에 쓰는 이름. */
+  static final Map<String, String> CATEGORY_LABELS = Map.of("BIRDS", "새", "DOGS", "강아지", "CATS", "고양이", "FISH", "물고기",
+      "REPTILES", "파충류");
+
+  /**
+   * 동물 종류를 가리키는 말. "새", "개", "뱀"처럼 한 글자는 다른 낱말 안에 흔히 들어 있어서("새로운", "3개", "방울뱀") 앞뒤가 한글 낱말로 이어지지 않을 때(조사는 허용)만 인정한다.
+   */
+  private static final Map<String, java.util.regex.Pattern> CATEGORY_PATTERNS = new LinkedHashMap<>();
+
+  static {
+    String particle = "(?:을|를|이|가|은|는|도|랑|이랑|하고|만|요|야|좀|들|한|한마리|두마리)?";
+    String alone = "(?<![가-힣0-9])%s" + particle + "(?![가-힣])";
+    CATEGORY_PATTERNS.put("BIRDS", java.util.regex.Pattern.compile(String.format(alone, "새") + "|조류|애완조|반려조|bird"));
+    CATEGORY_PATTERNS.put("DOGS",
+        java.util.regex.Pattern.compile(String.format(alone, "개") + "|강아지|반려견|댕댕이|멍멍이|dog|puppy"));
+    CATEGORY_PATTERNS.put("CATS", java.util.regex.Pattern.compile("고양이|냥이|반려묘|cat|kitten"));
+    CATEGORY_PATTERNS.put("FISH", java.util.regex.Pattern.compile("물고기|관상어|열대어|어항|fish"));
+    CATEGORY_PATTERNS.put("REPTILES", java.util.regex.Pattern.compile(String.format(alone, "뱀") + "|파충류|도마뱀|reptile"));
+  }
+
   private KoreanProductNames() {
+  }
+
+  /** 질문에 나온 동물 종류 (DB 카테고리 ID). "새 사고 싶어" → [BIRDS]. */
+  static List<String> findMentionedCategories(String question) {
+    List<String> found = new ArrayList<>();
+    if (question == null) {
+      return found;
+    }
+    String text = question.toLowerCase(Locale.ROOT);
+    for (Map.Entry<String, java.util.regex.Pattern> entry : CATEGORY_PATTERNS.entrySet()) {
+      if (entry.getValue().matcher(text).find()) {
+        found.add(entry.getKey());
+      }
+    }
+    return found;
+  }
+
+  /** 한국어 이름 목록 (없으면 빈 목록). */
+  static List<String> namesListOf(String productId) {
+    return NAMES.getOrDefault(productId, List.of());
   }
 
   /** 임베딩 원문에 넣을 한국어 이름 ("푸들", 없으면 빈 문자열). */

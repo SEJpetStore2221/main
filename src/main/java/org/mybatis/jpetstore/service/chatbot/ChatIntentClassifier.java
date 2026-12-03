@@ -41,7 +41,9 @@ public class ChatIntentClassifier {
     /** 동물 종류별 키우는 법 / 먹이 / 특징 / 잘 걸리는 병. 동물을 특정하지 못하면 상품 추천으로 넘어간다. */
     CARE,
     /** 로그인한 사용자 본인의 구매 내역 / 계정 정보. */
-    MY_ACCOUNT
+    MY_ACCOUNT,
+    /** 장바구니에 담은 내역 (로그인 전/후로 안내가 다르다). */
+    CART
   }
 
   /** "퀴즈"라는 말이 있을 때만 퀴즈 안내. "강아지 테스트", "고양이 병 진단"처럼 다른 말로는 퀴즈로 보내지 않는다. */
@@ -60,11 +62,22 @@ public class ChatIntentClassifier {
       "배송조회", "주문번호", "내정보", "나의정보", "제정보", "내계정", "제계정", "계정정보", "회원정보", "내주소", "제주소", "내이메일", "제이메일", "내연락처", "제연락처",
       "내전화", "제전화", "내프로필", "제프로필", "myorder", "orderhistory");
 
+  private static final List<String> CART_KEYWORDS = List.of("장바구니", "카트", "cart");
+
+  /** "푸들 장바구니에 담아줘"는 내역이 아니라 담고 싶다는 뜻 → 가격/수량과 [장바구니 담기] 버튼을 보여준다. */
+  private static final List<String> ADD_TO_CART_WORDS = List.of("담아줘", "담아주세요", "넣어줘", "넣어주세요", "담을래", "담고싶");
+
+  /** "왜 키우기 좋아?", "장점이 뭐야?" → 동물 특징을 근거로 이유를 답한다 (키우는 법·특징 질문으로 처리). */
+  static final List<String> REASON_WORDS = List.of("왜", "이유", "장점", "어째서", "좋은점");
+
   public Intent classify(String message) {
     if (message == null) {
       return Intent.PRODUCT;
     }
     String normalized = message.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    if (containsAny(normalized, CART_KEYWORDS)) {
+      return containsAny(normalized, ADD_TO_CART_WORDS) ? Intent.PRICE_STOCK : Intent.CART;
+    }
     // 본인 구매 내역/정보 질문이 가장 구체적이라 먼저 본다 ("내가 산 푸들 퀴즈 결과" → 내 구매 내역)
     if (containsAny(normalized, MY_ACCOUNT_KEYWORDS)) {
       return Intent.MY_ACCOUNT;
@@ -79,7 +92,7 @@ public class ChatIntentClassifier {
     if (containsAny(normalized, PRICE_STOCK_KEYWORDS) || normalized.replace("얼마나", "").contains("얼마")) {
       return Intent.PRICE_STOCK;
     }
-    if (containsAny(normalized, PetCareService.INTENT_KEYWORDS)) {
+    if (containsAny(normalized, PetCareService.INTENT_KEYWORDS) || containsAny(normalized, REASON_WORDS)) {
       return Intent.CARE;
     }
     return Intent.PRODUCT;

@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 public class ReviewQuestionService {
 
   public ChatReply ask(String productId, String question) {
-    return ChatReply.comingSoon("구매자 후기 질문 기능은 준비 중이에요. 곧 실제 구매자 후기를 근거로 답해드릴게요!");
+    return ChatReply.comingSoon(ChatbotMessages.REVIEW_COMING_SOON);
   }
 
 }

@@ -26,8 +26,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class AdoptionQuizService {
 
-  static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!";
-
   public ChatReply start() {
     return guide();
   }
@@ -37,7 +35,8 @@ public class AdoptionQuizService {
   }
 
   private static ChatReply guide() {
-    return new ChatReply("ok", QUIZ_GUIDE, null, null, List.of(new ChatLink("퀴즈 풀러 가기 →", "/quiz")));
+    return new ChatReply("ok", ChatbotMessages.QUIZ_GUIDE, null, null,
+        List.of(new ChatLink(ChatbotMessages.LINK_QUIZ, "/quiz")));
   }
 
 }

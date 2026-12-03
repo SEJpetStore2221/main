@@ -95,7 +95,7 @@ class ChatbotServiceTest {
     when(mapper.findNearestProducts(eq("[1.0,0.0]"), anyInt()))
         .thenReturn(List.of(match("K9-BD-01", 0.8), match("FI-SW-01", 0.1)));
 
-    ChatReply reply = service.answer("순한 강아지 추천해줘");
+    ChatReply reply = service.answer("순한 반려동물 추천해줘");
 
     verify(mapper).upsertEmbedding("K9-BD-01",
         "Category: DOGS. Name: Bulldog. Korean name: 불독, 불도그. Description: Friendly dog from England", "voyage-4-lite",
@@ -127,10 +127,48 @@ class ChatbotServiceTest {
 
     ChatReply reply = service.answer("오늘 날씨 어때?");
 
-    assertThat(reply.getReply()).isEqualTo(ChatbotService.OFF_TOPIC_REPLY);
+    assertThat(reply.getReply()).isEqualTo(ChatbotMessages.OFF_TOPIC);
     assertThat(reply.getProducts()).isEmpty();
     assertThat(reply.getActions()).extracting(ChatAction::getMessage)
-        .containsExactlyElementsOf(ChatbotService.EXAMPLE_QUESTIONS);
+        .containsExactlyElementsOf(ChatbotMessages.EXAMPLE_QUESTIONS);
+  }
+
+  @Test
+  void birdPurchaseQuestionShowsBirdProductsWithPriceButtons() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("AV-CB-01", "BIRDS", "Amazon Parrot", "bird"),
+        product("AV-SB-02", "BIRDS", "Finch", "bird"), product("K9-PO-02", "DOGS", "Poodle", "dog")));
+
+    ChatReply reply = service.answer("새 사고 싶어");
+
+    // 한 글자 "새"는 임베딩 검색 없이 동물 종류로 찾는다
+    verify(embeddingClient, never()).embed(any(), any());
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("AV-CB-01", "AV-SB-02");
+    assertThat(reply.getReply()).startsWith("이 가게의 새 상품이에요.").contains(ChatbotMessages.ASK_PRICE);
+    assertThat(reply.getActions()).extracting(ChatAction::getMessage).containsExactly("아마존 앵무새 가격 얼마야?", "핀치 가격 얼마야?");
+  }
+
+  @Test
+  void categoryWordsNeedToStandAlone() {
+    assertThat(KoreanProductNames.findMentionedCategories("새 사고 싶어")).containsExactly("BIRDS");
+    assertThat(KoreanProductNames.findMentionedCategories("새를 키우고 싶어요")).containsExactly("BIRDS");
+    assertThat(KoreanProductNames.findMentionedCategories("개 입양하고 싶어")).containsExactly("DOGS");
+    assertThat(KoreanProductNames.findMentionedCategories("고양이랑 강아지 중에")).containsExactly("DOGS", "CATS");
+    // 다른 낱말 속 "새", "개", "뱀"은 동물 종류가 아니다
+    assertThat(KoreanProductNames.findMentionedCategories("새로운 동물 추천해줘")).isEmpty();
+    assertThat(KoreanProductNames.findMentionedCategories("냄새 안 나는 동물")).isEmpty();
+    assertThat(KoreanProductNames.findMentionedCategories("3개 사고 싶어")).isEmpty();
+    assertThat(KoreanProductNames.findMentionedCategories("방울뱀 가격")).isEmpty();
+  }
+
+  @Test
+  void linksKeepOnlyProductsTheAnswerTalksAbout() {
+    ProductMatch goldfish = match("FI-FW-02", 0.6);
+    goldfish.setName("Goldfish");
+    ProductMatch poodle = match("K9-PO-02", 0.31);
+    poodle.setName("Poodle");
+    assertThat(ChatbotService.mentionedIn("물에 사는 동물로는 금붕어가 있어요.", List.of(goldfish, poodle)))
+        .extracting(ProductMatch::getProductId).containsExactly("FI-FW-02");
+    assertThat(ChatbotService.mentionedIn("Goldfish 를 추천해요", List.of(goldfish, poodle))).hasSize(1);
   }
 
   @Test
