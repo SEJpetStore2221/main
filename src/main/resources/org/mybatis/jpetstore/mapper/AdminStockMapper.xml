@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="org.mybatis.jpetstore.mapper.AdminStockMapper">
+
+  <select id="getStockWithSales" resultType="org.mybatis.jpetstore.domain.StockStatus">
+    SELECT
+      I.ITEMID AS itemId,
+      I.PRODUCTID AS productId,
+      P.NAME AS productName,
+      I.ATTR1 AS option,
+      V.QTY AS quantity,
+      COALESCE(S.UNITS, 0) AS unitsSold,
+      P.ACTIVE AS active
+    FROM INVENTORY V
+    JOIN ITEM I ON I.ITEMID = V.ITEMID
+    JOIN PRODUCT P ON P.PRODUCTID = I.PRODUCTID
+    LEFT JOIN (
+      SELECT L.ITEMID, SUM(L.QUANTITY) AS UNITS
+      FROM LINEITEM L
+      JOIN ORDERS O ON O.ORDERID = L.ORDERID
+      WHERE O.ORDERDATE &gt;= now() - make_interval(days =&gt; #{value})
+      GROUP BY L.ITEMID
+    ) S ON S.ITEMID = I.ITEMID
+    ORDER BY I.ITEMID
+  </select>
+
+</mapper>
