@@ -17,7 +17,10 @@ package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -28,11 +31,18 @@ import javax.servlet.http.HttpSession;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Cart;
+import org.mybatis.jpetstore.domain.Item;
+import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Quiz;
+import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.service.OrderService;
+import org.mybatis.jpetstore.service.QuizService;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -45,6 +55,10 @@ class OrderControllerTest {
   /** The order service. */
   @Mock
   private OrderService orderService;
+
+  /** The quiz service. */
+  @Mock
+  private QuizService quizService;
 
   /** The order controller. */
   @InjectMocks
@@ -84,7 +98,7 @@ class OrderControllerTest {
    * New order form with auth and cart returns new order view.
    */
   @Test
-  void newOrderFormWithAuthAndCartReturnsNewOrderView() {
+  void emptyQuizDoesNotAllowCheckout() {
     HttpSession session = mock(HttpSession.class);
     Model model = new ExtendedModelMap();
 
@@ -103,21 +117,36 @@ class OrderControllerTest {
 
     Cart cart = new Cart();
     when(session.getAttribute("cart")).thenReturn(cart);
+    // An empty quiz is not a completed purchase requirement.
+    when(session.getAttribute(QuizController.QUIZ_SESSION))
+        .thenReturn(new QuizController.QuizSession(List.of(), List.of()));
 
     String view = orderController.newOrderForm(session, model);
 
-    assertThat(view).isEqualTo("order/NewOrderForm");
-    assertThat(model.asMap().get("order")).isInstanceOf(org.mybatis.jpetstore.domain.Order.class);
-    org.mybatis.jpetstore.domain.Order order = (org.mybatis.jpetstore.domain.Order) model.asMap().get("order");
-    assertThat(order.getUsername()).isEqualTo("j2ee");
-    assertThat(order.getShipAddress1()).isEqualTo("901 San Antonio Road");
-    assertThat(model.asMap()).containsKey("creditCardTypes");
-    verify(session, times(1)).setAttribute("order", order);
+    assertThat(view).isEqualTo("redirect:/quiz");
+    verify(orderService, never()).insertOrder(any());
   }
 
   /**
    * List orders with auth returns order list.
    */
+  @Test
+  void newOrderFormWithoutPassedQuizRedirectsToQuiz() {
+    HttpSession session = mock(HttpSession.class);
+    Model model = new ExtendedModelMap();
+    org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
+    account.setUsername("j2ee");
+    AccountController.AccountSession accountSession = new AccountController.AccountSession(account, List.of(), true);
+    when(session.getAttribute("accountBean")).thenReturn(accountSession);
+    when(session.getAttribute("cart")).thenReturn(new Cart());
+    when(session.getAttribute(QuizController.QUIZ_SESSION)).thenReturn(null);
+
+    String view = orderController.newOrderForm(session, model);
+
+    assertThat(view).isEqualTo("redirect:/quiz");
+    assertThat(model.asMap()).doesNotContainKey("order");
+  }
+
   @Test
   void listOrdersWithAuthReturnsOrderList() {
     HttpSession session = mock(HttpSession.class);
@@ -158,6 +187,7 @@ class OrderControllerTest {
     sessionOrder.setExpiryDate("12/03");
     sessionOrder.setCardType("Visa");
 
+    prepareConfirmation(session, sessionOrder);
     when(session.getAttribute("order")).thenReturn(sessionOrder);
 
     // Simulate ConfirmOrder POST: empty @ModelAttribute (all fields null), confirmed=true
@@ -168,7 +198,7 @@ class OrderControllerTest {
     assertThat(model.asMap()).containsEntry("message", "Thank you, your order has been submitted.");
 
     // Verify insertOrder was called exactly once
-    verify(orderService, times(1)).insertOrder(any(org.mybatis.jpetstore.domain.Order.class));
+    verify(orderService, times(1)).placeOrder(any(org.mybatis.jpetstore.domain.Order.class), anyList());
 
     // The session order must NOT have been overwritten with null
     assertThat(sessionOrder.getBillAddress1()).isEqualTo("901 San Antonio Road");
@@ -285,4 +315,84 @@ class OrderControllerTest {
     assertThat(view).isEqualTo("common/Error");
     assertThat(model.asMap()).containsEntry("message", "You may only view your own orders.");
   }
+
+  /**
+   * Confirming an order saves the passed quiz results with the new order id.
+   */
+  @Test
+  void confirmOrderSavesQuizResultsWithOrderId() {
+    MockHttpSession session = new MockHttpSession();
+    Product product = new Product();
+    product.setProductId("K9-BD-01");
+    Item item = new Item();
+    item.setItemId("EST-6");
+    item.setProduct(product);
+    Cart cart = new Cart();
+    cart.addItem(item, true);
+    session.setAttribute("cart", cart);
+
+    QuizController.QuizSession quizSession = new QuizController.QuizSession(List.of("K9-BD-01"), "j2ee",
+        List.of(quiz(41), quiz(45)));
+    quizSession.getQuestions().get(0).choose(1); // wrong first
+    quizSession.getQuestions().get(0).choose(2);
+    quizSession.getQuestions().get(1).choose(2);
+    session.setAttribute(QuizController.QUIZ_SESSION, quizSession);
+    org.mybatis.jpetstore.domain.Order pending = new org.mybatis.jpetstore.domain.Order();
+    pending.setUsername("j2ee");
+    session.setAttribute("order", pending);
+    org.mybatis.jpetstore.domain.Account buyer = new org.mybatis.jpetstore.domain.Account();
+    buyer.setUsername("j2ee");
+    session.setAttribute("accountBean", new AccountController.AccountSession(buyer, List.of(), true));
+    doAnswer(invocation -> {
+      ((org.mybatis.jpetstore.domain.Order) invocation.getArgument(0)).setOrderId(1000);
+      List<QuizResult> results = invocation.getArgument(1);
+      results.forEach(result -> result.setOrderId(1000));
+      return null;
+    }).when(orderService).placeOrder(any(org.mybatis.jpetstore.domain.Order.class), anyList());
+
+    String view = orderController.newOrder(new org.mybatis.jpetstore.domain.Order(), false, true, session,
+        new ExtendedModelMap());
+
+    assertThat(view).isEqualTo("order/ViewOrder");
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<QuizResult>> captor = ArgumentCaptor.forClass(List.class);
+    verify(orderService).placeOrder(any(org.mybatis.jpetstore.domain.Order.class), captor.capture());
+    assertThat(captor.getValue()).extracting(QuizResult::getOrderId).containsExactly(1000, 1000);
+    assertThat(captor.getValue()).extracting(QuizResult::getWrongChoices).containsExactly("1", "");
+    assertThat(session.getAttribute(QuizController.QUIZ_SESSION)).isNull();
+  }
+
+  private void prepareConfirmation(HttpSession session, org.mybatis.jpetstore.domain.Order order) {
+    Product product = new Product();
+    product.setProductId("K9-BD-01");
+    Item item = new Item();
+    item.setItemId("EST-6");
+    item.setProduct(product);
+    item.setListPrice(java.math.BigDecimal.TEN);
+    Cart cart = new Cart();
+    cart.addItem(item, true);
+    QuizController.QuizSession questions = new QuizController.QuizSession(List.of("K9-BD-01"), "j2ee",
+        List.of(quiz(41), quiz(45), quiz(46)));
+    questions.getQuestions().forEach(q -> q.choose(2));
+    org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
+    account.setUsername("j2ee");
+    order.setUsername("j2ee");
+    when(session.getAttribute("accountBean"))
+        .thenReturn(new AccountController.AccountSession(account, List.of(), true));
+    when(session.getAttribute("cart")).thenReturn(cart);
+    when(session.getAttribute(QuizController.QUIZ_SESSION)).thenReturn(questions);
+  }
+
+  private static Quiz quiz(int quizId) {
+    Quiz quiz = new Quiz();
+    quiz.setQuizId(quizId);
+    quiz.setProductId("K9-BD-01");
+    quiz.setChoice1("a");
+    quiz.setChoice2("b");
+    quiz.setChoice3("c");
+    quiz.setChoice4("d");
+    quiz.setAnswer(2);
+    return quiz;
+  }
+
 }

@@ -15,11 +15,15 @@
        limitations under the License.
 
 --%>
+<%@ page pageEncoding="UTF-8"%>
 <%@ include file="../common/IncludeTop.jsp"%>
 
 <div id="Catalog">
     <form method="post" action="${pageContext.request.contextPath}/account/signon">
 
+        <c:if test="${sessionScope.afterSignon == '/quiz'}">
+            <p class="SignonNotice">구매 전 퀴즈는 로그인한 뒤에 풀 수 있어요. 로그인하면 퀴즈로 바로 이동해요.</p>
+        </c:if>
         <p>Please enter your username and password.</p>
         <p>Username:<input type="text" name="username" value="j2ee" /> <br />
         Password:<input type="password" name="password" value="j2ee" /></p>

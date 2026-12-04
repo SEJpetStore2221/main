@@ -1,0 +1,278 @@
+/**
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+/* AI 챗봇 위젯 (js/chatbot.js). 기존 jpetstore.css 와 충돌하지 않도록 모두 #jps-chatbot 아래로 한정 */
+
+/* 패널과 앵무새 버튼을 세로로 쌓고 오른쪽 끝에 맞춘다 → 열어도 버튼이 원래 자리에 그대로 있다 */
+#jps-chatbot {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  /* 한국어 가독성: Pretendard (IncludeBottom.jsp 에서 로드), 없으면 OS 기본 한글 글꼴 */
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  color: #333;
+  transform-origin: bottom right;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+#jps-chatbot button,
+#jps-chatbot input {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* 페이지를 사용하는 동안 살짝 작아짐 → 챗봇에 마우스/키보드를 쓰면 원래 크기 */
+#jps-chatbot.open.cb-shrunk {
+  transform: scale(0.85);
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #jps-chatbot {
+    transition: none;
+  }
+}
+
+#jps-chatbot .cb-toggle {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #2e7d32;
+  font-size: 32px;
+  line-height: 60px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+
+#jps-chatbot .cb-toggle:hover {
+  transform: scale(1.06);
+}
+
+#jps-chatbot .cb-panel {
+  display: none;
+  flex-direction: column;
+  width: 360px;
+  height: 500px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 110px);
+  margin-bottom: 12px;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+#jps-chatbot.open .cb-panel {
+  display: flex;
+}
+
+#jps-chatbot .cb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: #2e7d32;
+  color: #fff;
+  font-weight: 700;
+}
+
+#jps-chatbot .cb-close {
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#jps-chatbot .cb-messages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px;
+  background: #fafafa;
+}
+
+#jps-chatbot .cb-msg {
+  max-width: 85%;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 챗봇 답변: 왼쪽 정렬 */
+#jps-chatbot .cb-msg.bot,
+#jps-chatbot .cb-msg.error {
+  align-self: flex-start;
+  text-align: left;
+  border-bottom-left-radius: 2px;
+}
+
+#jps-chatbot .cb-msg.bot {
+  background: #e8f5e9;
+}
+
+#jps-chatbot .cb-msg.error {
+  background: #fdecea;
+  color: #a12a1f;
+}
+
+/* 사용자 질문: 오른쪽 정렬 */
+#jps-chatbot .cb-msg.user {
+  align-self: flex-end;
+  text-align: right;
+  background: #2e7d32;
+  color: #fff;
+  border-bottom-right-radius: 2px;
+}
+
+#jps-chatbot .cb-msg a {
+  color: #1b5e20;
+  font-weight: 600;
+}
+
+#jps-chatbot .cb-form {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-top: 1px solid #e0e0e0;
+  background: #fff;
+}
+
+#jps-chatbot .cb-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+#jps-chatbot .cb-send {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #2e7d32;
+  color: #fff;
+  cursor: pointer;
+}
+
+#jps-chatbot .cb-send:disabled {
+  background: #9e9e9e;
+  cursor: default;
+}
+
+/* 가격/남은 수량 품목 + [장바구니 담기] 버튼 */
+#jps-chatbot .cb-items {
+  margin-top: 8px;
+}
+
+#jps-chatbot .cb-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin-top: 6px;
+  background: #fff;
+  border: 1px solid #c8e6c9;
+  border-radius: 8px;
+  white-space: normal;
+}
+
+#jps-chatbot .cb-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#jps-chatbot .cb-item-name {
+  display: block;
+}
+
+#jps-chatbot .cb-item-meta {
+  font-size: 12.5px;
+  color: #555;
+}
+
+#jps-chatbot .cb-add {
+  flex: none;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #2e7d32;
+  color: #fff;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+#jps-chatbot .cb-add:disabled {
+  background: #9e9e9e;
+  cursor: default;
+}
+
+#jps-chatbot .cb-cart-link {
+  display: inline-block;
+  margin-top: 4px;
+}
+
+/* 답변 아래 링크 (퀴즈 페이지, 정보 출처) */
+#jps-chatbot .cb-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+#jps-chatbot .cb-link.cb-source {
+  font-size: 12px;
+  font-weight: 400;
+  color: #555;
+}
+
+/* 답변 아래 버튼 ([푸들 키우는 법·특징 보기]) */
+#jps-chatbot .cb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#jps-chatbot .cb-action {
+  padding: 5px 10px;
+  border: 1px solid #2e7d32;
+  border-radius: 14px;
+  background: #fff;
+  color: #2e7d32;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+#jps-chatbot .cb-action:hover {
+  background: #e8f5e9;
+}

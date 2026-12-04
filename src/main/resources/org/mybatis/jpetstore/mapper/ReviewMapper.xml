@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="org.mybatis.jpetstore.mapper.ReviewMapper">
+
+  <select id="getReviewListByProduct" resultType="Review">
+    SELECT
+      REVIEWID,
+      PRODUCTID,
+      USERID,
+      STAR,
+      CONTENT,
+      CREATEDAT
+    FROM REVIEW
+    WHERE PRODUCTID = #{value}
+    ORDER BY CREATEDAT DESC
+  </select>
+
+  <select id="getAverageStarByProduct" resultType="Double">
+    SELECT AVG(STAR)
+    FROM REVIEW
+    WHERE PRODUCTID = #{value}
+  </select>
+
+  <select id="getReview" resultType="Review">
+    SELECT
+      REVIEWID,
+      PRODUCTID,
+      USERID,
+      STAR,
+      CONTENT,
+      CREATEDAT
+    FROM REVIEW
+    WHERE REVIEWID = #{value}
+  </select>
+
+  <select id="countReviewsByUser" resultType="int">
+    SELECT COUNT(*)
+    FROM REVIEW
+    WHERE USERID = #{userId} AND PRODUCTID = #{productId}
+  </select>
+
+  <insert id="insertReview" parameterType="Review">
+    INSERT INTO REVIEW (PRODUCTID, USERID, STAR, CONTENT)
+    VALUES (#{productId}, #{userId}, #{star}, #{content})
+  </insert>
+
+  <delete id="deleteReview">
+    DELETE FROM REVIEW
+    WHERE REVIEWID = #{value}
+  </delete>
+
+  <select id="getUnusedApprovedReviews" resultType="Review">
+    SELECT
+        R.REVIEWID,
+        R.PRODUCTID,
+        R.USERID,
+        R.STAR,
+        R.CONTENT,
+        R.CREATEDAT
+    FROM REVIEW R JOIN REVIEW_MODERATION M
+    ON M.REVIEWID = R.REVIEWID
+    AND M.IS_APPROVED = 1
+    WHERE R.PRODUCTID = #{productId}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM REVIEW_AI_QUIZ_SOURCE S
+      WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
+      )
+    ORDER BY R.CREATEDAT, R.REVIEWID
+    LIMIT #{limit}
+  </select>
+
+  <select id="getProductIdsReadyForQuiz" resultType="String">
+    SELECT R.PRODUCTID
+    FROM REVIEW R JOIN REVIEW_MODERATION M
+    ON M.REVIEWID = R.REVIEWID
+    AND M.IS_APPROVED = 1
+    WHERE NOT EXISTS (
+        SELECT *
+        FROM REVIEW_AI_QUIZ_SOURCE S
+        WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
+    )
+    GROUP BY R.PRODUCTID
+    HAVING COUNT(*) >= #{value}
+    ORDER BY R.PRODUCTID
+  </select>
+
+</mapper>

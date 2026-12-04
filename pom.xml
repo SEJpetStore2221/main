@@ -70,7 +70,6 @@
     <assertj.version>3.27.7</assertj.version>
     <byte-buddy.version>1.18.13</byte-buddy.version>
     <commons-logging.version>1.4.0</commons-logging.version>
-    <hsqldb.version>2.7.4</hsqldb.version>
     <mockito.version>5.23.0</mockito.version>
     <slf4j.version>2.0.19</slf4j.version>
     <spring.version>5.3.39</spring.version>
@@ -181,11 +180,24 @@
       <version>${slf4j.version}</version>
     </dependency>
 
+    <!-- 챗봇 REST API(JSON) 및 Voyage AI 임베딩 API 호출용 -->
     <dependency>
-      <groupId>org.hsqldb</groupId>
-      <artifactId>hsqldb</artifactId>
-      <version>${hsqldb.version}</version>
-      <classifier>jdk8</classifier>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.21.5</version>
+    </dependency>
+
+    <!-- 챗봇 답변 문장 생성 (Claude Haiku 5.5). 키는 ANTHROPIC_API_KEY 환경변수 또는 .env -->
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>3.3.0</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>42.7.14</version>
     </dependency>
 
     <!-- Test dependencies -->
@@ -247,6 +259,13 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-test</artifactId>
       <version>${spring.version}</version>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <version>2.0.5</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -351,6 +370,11 @@
                 <zipUrlInstaller>
                   <url>${cargo.maven.containerUrl}</url>
                 </zipUrlInstaller>
+                <!-- jpetstore.envFile: 챗봇이 API 키 환경변수가 없을 때 읽는 .env 위치 (키 값이 아니라 경로만 넘긴다).
+                     cargo.jvmargs 는 공백에서 잘리므로, 경로에 공백이 있어도 되도록 systemProperties 로 넘긴다 -->
+                <systemProperties>
+                  <jpetstore.envFile>${project.basedir}/.env</jpetstore.envFile>
+                </systemProperties>
               </container>
             </configuration>
           </plugin>

@@ -29,14 +29,14 @@
       LINENUM AS lineNumber,
       ITEMID,
       QUANTITY,
-      UNITPRICE
+      UNITPRICE,productid_snapshot AS productIdSnapshot,productname_snapshot AS productNameSnapshot,optionname_snapshot AS optionNameSnapshot,snapshot_captured AS snapshotCaptured
     FROM LINEITEM
     WHERE ORDERID = #{orderId}
   </select>
 
   <insert id="insertLineItem">
-    INSERT INTO LINEITEM (ORDERID, LINENUM, ITEMID, QUANTITY, UNITPRICE)
-    VALUES (#{orderId}, #{lineNumber}, #{itemId}, #{quantity}, #{unitPrice})
+    INSERT INTO LINEITEM (ORDERID, LINENUM, ITEMID, QUANTITY, UNITPRICE,productid_snapshot,productname_snapshot,optionname_snapshot,snapshot_captured)
+    VALUES (#{orderId}, #{lineNumber}, #{itemId}, #{quantity}, #{unitPrice},#{productIdSnapshot},#{productNameSnapshot},#{optionNameSnapshot},#{snapshotCaptured})
   </insert>
 
 </mapper>

@@ -107,7 +107,7 @@ class ScreenTransitionIT {
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Shopping Cart"));
 
     // Add a item to the cart
-    $(By.cssSelector("#QuickLinks a:nth-of-type(5)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=BIRDS']")).click();
     $(By.linkText("AV-CB-01")).click();
     $(By.linkText("EST-18")).click();
     $(By.linkText("Add to Cart")).click();
@@ -126,6 +126,17 @@ class ScreenTransitionIT {
     // Checkout cart items
     $(By.linkText("Proceed to Checkout")).click();
     assertThat(title()).isEqualTo("JPetStore Demo");
+
+    // Pre-purchase quiz: one card per animal; choose until right (wrong choices get disabled), then "다음 문제"
+    $(By.cssSelector("#Quiz h2")).shouldBe(text("구매 전 퀴즈"));
+    while (!$(By.linkText("결제 계속하기")).exists()) {
+      if ($$(By.cssSelector("button.QuizChoice:enabled")).isEmpty()) {
+        $$(By.cssSelector("button.QuizNavButton.Next")).first().click();
+      } else {
+        $$(By.cssSelector("button.QuizChoice:enabled")).first().click();
+      }
+    }
+    $(By.linkText("결제 계속하기")).click();
 
     // Changing shipping address
     $(By.name("shippingAddressRequired")).click();
@@ -376,24 +387,30 @@ class ScreenTransitionIT {
     $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
+    // Links are located by href, not position, so adding a QuickLink does not shift the others.
+    // Move to all items
+    $(By.cssSelector("#QuickLinks a[href$='/catalog/viewAllItems']")).click();
+    $(By.cssSelector("#Catalog h2")).shouldBe(text("All Products"));
+    $$(By.cssSelector("#Catalog a[href*='viewItem?itemId=']")).shouldHave(size(28));
+
     // Move to Fish category
-    $(By.cssSelector("#QuickLinks a:nth-of-type(1)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=FISH']")).click();
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Fish"));
 
     // Move to Dogs category
-    $(By.cssSelector("#QuickLinks a:nth-of-type(2)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=DOGS']")).click();
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Dogs"));
 
     // Move to Reptiles category
-    $(By.cssSelector("#QuickLinks a:nth-of-type(3)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=REPTILES']")).click();
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Reptiles"));
 
     // Move to Cats category
-    $(By.cssSelector("#QuickLinks a:nth-of-type(4)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=CATS']")).click();
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Cats"));
 
     // Move to Birds category
-    $(By.cssSelector("#QuickLinks a:nth-of-type(5)")).click();
+    $(By.cssSelector("#QuickLinks a[href$='categoryId=BIRDS']")).click();
     $(By.cssSelector("#Catalog h2")).shouldBe(text("Birds"));
   }
 

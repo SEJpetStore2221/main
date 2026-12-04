@@ -567,6 +567,17 @@ public class Order implements Serializable {
    *
    * @return the status
    */
+  public String getStatusLabel() {
+    if (status == null)
+      return "확인 중";
+    return switch (status) {
+      case "P" -> "배송 준비";
+      case "S" -> "배송 중";
+      case "D" -> "배송 완료";
+      default -> status;
+    };
+  }
+
   public String getStatus() {
     return status;
   }

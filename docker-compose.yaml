@@ -14,13 +14,48 @@
 #    limitations under the License.
 #
 
-version: "3.9"
+# 로컬 개발용 PostgreSQL + pgvector
+#   DB만 실행:          docker compose up -d
+#   앱까지 컨테이너로:  docker compose --profile app up -d
+#   스키마/데이터 변경 반영(데이터 초기화): docker compose down -v 후 다시 up
+# src/main/resources/database/*.sql 은 볼륨이 비어 있을 때(최초 실행)만 파일명 순서대로 실행된다.
 
 services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: jpetstore
+      POSTGRES_USER: jpetstore
+      POSTGRES_PASSWORD: jpetstore
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./src/main/resources/database:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    # 초기화 SQL 실행 중에는 TCP를 열지 않으므로, 이 검사가 통과하면 스키마/데이터까지 준비된 상태
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "jpetstore", "-d", "jpetstore"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   jpetstore:
+    profiles: [app]
     container_name: jpetstore
     build:
       context: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/jpetstore
+      # AI 챗봇 임베딩용. 셸 환경변수나 .env 파일(커밋 금지)에 VOYAGE_API_KEY=... 를 넣으면 전달된다
+      VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
+      # 챗봇 답변 문장 생성용 (Claude Haiku 5.5). 없으면 정해진 문구로 답한다
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - 8080:8080
     restart: always
+
+volumes:
+  pgdata:

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.mybatis.jpetstore.mapper.AdminReviewMapper">
+ <sql id="filter">
+  <choose>
+   <when test='_parameter != null and status == "PENDING"'>where m.reviewid is null</when>
+   <when test='_parameter != null and status == "APPROVED"'>where m.is_approved = 1</when>
+   <when test='_parameter != null and status == "REJECTED"'>where m.is_approved = 0</when>
+  </choose>
+  <if test='query != null and query != ""'>
+   and (strpos(lower(p.name), lower(#{query})) > 0
+     or strpos(lower(r.userid), lower(#{query})) > 0
+     or strpos(lower(r.content), lower(#{query})) > 0)
+  </if>
+ </sql>
+ <select id="listFiltered" resultType="ModeratedReview">
+  select coalesce(m.version, 0) as version, r.reviewid, r.productid, p.name as productName, r.userid, r.star, r.content,
+   r.createdat, m.reviewed_at as reviewedAt, m.reviewed_by as reviewedBy,
+   m.rejection_reason as rejectionReason,
+   case when m.reviewid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
+  from review r join product p on p.productid=r.productid
+  left join review_moderation m on m.reviewid=r.reviewid
+  <include refid="filter"/>
+  order by
+  <choose>
+   <when test='sort == "ID_ASC"'>r.reviewid asc</when>
+   <when test='sort == "DATE_DESC"'>r.createdat desc nulls last, r.reviewid desc</when>
+   <when test='sort == "DATE_ASC"'>r.createdat asc nulls last, r.reviewid asc</when>
+   <when test='sort == "STAR_DESC"'>r.star desc, r.reviewid desc</when>
+   <when test='sort == "STAR_ASC"'>r.star asc, r.reviewid desc</when>
+   <otherwise>r.reviewid desc</otherwise>
+  </choose>
+  limit 20 offset #{offset}
+ </select>
+ <select id="getReview" resultType="ModeratedReview">
+  select coalesce(m.version, 0) as version, r.reviewid, r.productid, p.name as productName, r.userid, r.star, r.content,
+   r.createdat, m.reviewed_at as reviewedAt, m.reviewed_by as reviewedBy,
+   m.rejection_reason as rejectionReason,
+   case when m.reviewid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
+  from review r join product p on p.productid=r.productid
+  left join review_moderation m on m.reviewid=r.reviewid
+  where r.reviewid=#{value}
+ </select>
+ <select id="countFiltered" resultType="int">
+  select count(*) from review r join product p on p.productid=r.productid
+  left join review_moderation m on m.reviewid=r.reviewid
+  <include refid="filter"/>
+ </select>
+ <select id="getVersion" resultType="long">select version from review_moderation where reviewid=#{value}</select>
+ <select id="getApproval" resultType="int">select is_approved from review_moderation where reviewid=#{value}</select>
+ <select id="lockReview" resultType="int">select reviewid from review where reviewid=#{value} for update</select>
+ <insert id="save">
+  insert into review_moderation(reviewid,is_approved,reviewed_by,rejection_reason)
+  values(#{reviewId},#{approved},#{username},#{reason})
+  on conflict(reviewid) do update set is_approved=excluded.is_approved,
+   reviewed_by=excluded.reviewed_by,rejection_reason=excluded.rejection_reason,reviewed_at=clock_timestamp(),version=review_moderation.version+1
+ </insert>
+</mapper>

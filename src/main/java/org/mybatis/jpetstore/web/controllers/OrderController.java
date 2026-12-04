@@ -24,6 +24,7 @@ import javax.servlet.http.HttpSession;
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.Order;
 import org.mybatis.jpetstore.service.OrderService;
+import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -60,6 +61,10 @@ public class OrderController {
   /** The order service. */
   @Autowired
   private OrderService orderService;
+
+  /** The quiz service. */
+  @Autowired
+  private QuizService quizService;
 
   /**
    * List orders.
@@ -106,6 +111,10 @@ public class OrderController {
           "You must sign on before attempting to check out. Please sign on and try checking out again.");
       return "redirect:/account";
     }
+    // Checkout opens only after the pre-purchase quiz for the animals in the cart is passed
+    if (!QuizController.isPassed(session)) {
+      return "redirect:/quiz";
+    }
     if (cart != null) {
       Order order = new Order();
       order.initOrder(accountSession.getAccount(), cart);
@@ -144,15 +153,38 @@ public class OrderController {
     // When confirming, use the session order directly - the confirm form only
     // submits confirmed=true with no other fields, so @ModelAttribute Order is empty
     if (confirmed) {
-      if (sessionOrder != null) {
-        orderService.insertOrder(sessionOrder);
-        session.setAttribute("cart", new Cart());
-        model.addAttribute("message", "Thank you, your order has been submitted.");
-        model.addAttribute("order", sessionOrder);
-        return VIEW_ORDER_VIEW;
-      } else {
-        model.addAttribute("message", "An error occurred processing your order (order was null).");
-        return ERROR_VIEW;
+      synchronized (session) {
+        sessionOrder = (Order) session.getAttribute("order");
+        AccountController.AccountSession signedIn = (AccountController.AccountSession) session
+            .getAttribute("accountBean");
+        if (signedIn == null || !signedIn.isAuthenticated())
+          return "redirect:/account";
+        if (sessionOrder != null && !signedIn.getAccount().getUsername().equals(sessionOrder.getUsername()))
+          return ERROR_VIEW;
+        if (!QuizController.isPassed(session))
+          return "redirect:/quiz";
+        if (sessionOrder != null) {
+          // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
+          QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
+          try {
+            orderService.placeOrder(sessionOrder, quizSession.toQuizResults(0));
+          } catch (org.springframework.web.server.ResponseStatusException ex) {
+            if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
+              throw ex;
+            session.removeAttribute(QuizController.QUIZ_SESSION);
+            model.addAttribute("message", ex.getReason());
+            return ERROR_VIEW;
+          }
+          session.removeAttribute("order");
+          session.setAttribute("cart", new Cart());
+          session.removeAttribute(QuizController.QUIZ_SESSION);
+          model.addAttribute("message", "Thank you, your order has been submitted.");
+          model.addAttribute("order", sessionOrder);
+          return VIEW_ORDER_VIEW;
+        } else {
+          model.addAttribute("message", "An error occurred processing your order (order was null).");
+          return ERROR_VIEW;
+        }
       }
     }
 

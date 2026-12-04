@@ -1,0 +1,203 @@
+/**
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+/* 관리자 챗봇 패널 (js/admin-assistant.js). 관리자 화면 색(#005e21 초록, #eaac00 노랑)에 맞추고 모두 #admin-assistant 아래로 한정 */
+#admin-assistant {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Noto Sans KR", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+  color: #222;
+}
+
+#admin-assistant button,
+#admin-assistant input {
+  font: inherit;
+}
+
+#admin-assistant .aa-toggle {
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 20px;
+  background: #005e21;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+#admin-assistant .aa-toggle:hover,
+#admin-assistant .aa-toggle:focus-visible {
+  background: #00471a;
+}
+
+#admin-assistant.open .aa-toggle {
+  display: none;
+}
+
+#admin-assistant .aa-panel {
+  width: min(380px, calc(100vw - 40px));
+  height: min(560px, calc(100vh - 60px));
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #c9c9c9;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+#admin-assistant .aa-panel[hidden] {
+  display: none;
+}
+
+#admin-assistant .aa-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #005e21;
+  color: #fff;
+}
+
+#admin-assistant .aa-header span {
+  font-size: 12px;
+  color: #d8eadd;
+}
+
+#admin-assistant .aa-close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#admin-assistant .aa-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  background: #f6f7f6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#admin-assistant .aa-message {
+  max-width: 88%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#admin-assistant .aa-me {
+  align-self: flex-end;
+  background: #005e21;
+  color: #fff;
+}
+
+#admin-assistant .aa-bot {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid #dedede;
+}
+
+#admin-assistant .aa-bot a {
+  color: #005e21;
+  font-weight: bold;
+}
+
+#admin-assistant .aa-waiting {
+  color: #777;
+}
+
+#admin-assistant .aa-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #777;
+}
+
+#admin-assistant .aa-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 0;
+  border-top: 1px solid #e5e5e5;
+}
+
+#admin-assistant .aa-suggestions button {
+  border: 1px solid #b9cfc0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #fff;
+  color: #005e21;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#admin-assistant .aa-suggestions button:hover {
+  background: #eef5f0;
+}
+
+#admin-assistant .aa-form {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 12px;
+}
+
+#admin-assistant .aa-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #bdbdbd;
+  border-radius: 8px;
+}
+
+#admin-assistant .aa-form button {
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: #eaac00;
+  color: #222;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#admin-assistant .aa-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media print {
+  #admin-assistant {
+    display: none;
+  }
+}

@@ -17,10 +17,14 @@ package org.mybatis.jpetstore.web.controllers;
 
 import java.util.List;
 
+import javax.servlet.http.HttpSession;
+
 import org.mybatis.jpetstore.domain.Category;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -41,6 +45,9 @@ public class CatalogController {
   /** The catalog service. */
   @Autowired
   private CatalogService catalogService;
+
+  @Autowired
+  private ReviewService reviewService;
 
   /**
    * View main.
@@ -84,12 +91,23 @@ public class CatalogController {
    * @return the string
    */
   @GetMapping("/viewProduct")
-  public String viewProduct(@RequestParam(value = "productId", required = false) String productId, Model model) {
+  public String viewProduct(@RequestParam(value = "productId", required = false) String productId, Model model,
+      HttpSession session) {
     if (productId != null) {
       List<Item> itemList = catalogService.getItemListByProduct(productId);
       Product product = catalogService.getProduct(productId);
+      List<Review> reviewList = reviewService.getReviewListByProduct(productId);
+      Double averageStar = reviewService.getAverageStarByProduct(productId);
       model.addAttribute("itemList", itemList);
       model.addAttribute("product", product);
+      model.addAttribute("reviewList", reviewList);
+      model.addAttribute("averageStar", averageStar);
+
+      AccountController.AccountSession accountSession = (AccountController.AccountSession) session
+          .getAttribute("accountBean");
+      String username = accountSession != null && accountSession.isAuthenticated()
+          ? accountSession.getAccount().getUsername() : null;
+      model.addAttribute("reviewWriteState", reviewService.getWriteState(username, productId));
     }
     return "catalog/Product";
   }
@@ -107,6 +125,10 @@ public class CatalogController {
   @GetMapping("/viewItem")
   public String viewItem(@RequestParam("itemId") String itemId, Model model) {
     Item item = catalogService.getItem(itemId);
+    if (item == null || item.getProduct() == null || !item.getProduct().isActive()) {
+      model.addAttribute("message", "판매 중지되었거나 존재하지 않는 상품입니다.");
+      return ERROR_VIEW;
+    }
     Product product = item.getProduct();
     model.addAttribute("item", item);
     model.addAttribute("product", product);

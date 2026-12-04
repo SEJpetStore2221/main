@@ -14,6 +14,9 @@
 --    limitations under the License.
 --
 
+-- pgvector: RAG 임베딩 저장용 (rag_document.embedding)
+create extension if not exists vector;
+
 create table supplier (
     suppid int not null,
     name varchar(80) null,
@@ -67,7 +70,7 @@ create table bannerdata (
 create table orders (
       orderid int not null,
       userid varchar(80) not null,
-      orderdate date not null,
+      orderdate timestamp not null,
       shipaddr1 varchar(80) not null,
       shipaddr2 varchar(80) null,
       shipcity varchar(80) not null,
@@ -96,7 +99,7 @@ create table orders (
 create table orderstatus (
       orderid int not null,
       linenum int not null,
-      timestamp date not null,
+      timestamp timestamp not null,
       status varchar(2) not null,
       constraint pk_orderstatus primary key (orderid, linenum)
 );
@@ -162,4 +165,52 @@ CREATE TABLE sequence
     name               varchar(30)  not null,
     nextid             int          not null,
     constraint pk_sequence primary key (name)
+);
+
+-- Pre-purchase quiz (10 questions per product, answer = 1~4)
+create table quiz (
+    quizid int not null,
+    productid varchar(10) not null,
+    question varchar(255) not null,
+    choice1 varchar(255) not null,
+    choice2 varchar(255) not null,
+    choice3 varchar(255) not null,
+    choice4 varchar(255) not null,
+    answer int not null,
+    explanation varchar(500) not null,
+    constraint pk_quiz primary key (quizid),
+        constraint fk_quiz_1 foreign key (productid)
+        references product (productid)
+);
+
+create index quizProd on quiz (productid);
+
+create table review (
+    reviewid serial,
+    productid varchar(10) not null,
+    userid varchar(80) not null,
+    star int not null,
+    content varchar(255) not null,
+    createdat timestamp default now(),
+    constraint pk_review primary key (reviewid),
+    constraint fk_review_1 foreign key (productid) references product (productid),
+    constraint fk_review_2 foreign key (userid) references account (userid),
+    constraint uk_review_product_user unique (productid, userid),
+    constraint ck_review_star check (star between 1 and 5)
+);
+
+create index reviewProd on review (productid);
+
+-- Pre-purchase quiz result, saved per order when the order is placed
+-- wrongchoices: choices crossed out before the right answer, e.g. '1,3' (empty = right on the first try)
+create table quiz_result (
+    orderid int not null,
+    quizid int not null,
+    productid varchar(10) not null,
+    wrongchoices varchar(20) not null default '',
+    wrongcount int not null,
+    constraint pk_quiz_result primary key (orderid, quizid),
+    constraint fk_quiz_result_1 foreign key (orderid) references orders (orderid),
+    constraint fk_quiz_result_2 foreign key (quizid) references quiz (quizid),
+    constraint fk_quiz_result_3 foreign key (productid) references product (productid)
 );

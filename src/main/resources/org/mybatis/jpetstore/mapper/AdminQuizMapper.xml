@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.mybatis.jpetstore.mapper.AdminQuizMapper">
+ <sql id="selectCandidate">
+  select q.generation_request_id as generationRequestId,q.generation_payload_hash as generationPayloadHash,
+   pub.quizid as publishedQuizId,
+ q.product_content_version != p.content_version as productChanged,p.descn as currentProductDescription,
+   case when q.product_content_version=p.content_version and m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation then true else false end as publicationCurrent,
+   q.candidateid, q.productid, p.name as productName, q.question,
+   q.choice1,q.choice2,q.choice3,q.choice4,q.answer,q.explanation,q.created_at as createdAt,
+   m.reviewed_at as reviewedAt,m.reviewed_by as reviewedBy,m.rejection_reason as rejectionReason,
+   coalesce(m.version,0) as version,
+   case when m.candidateid is null then 'PENDING' when m.is_approved=1 then 'APPROVED' else 'REJECTED' end as status
+  from review_ai_quiz q join product p on p.productid=q.productid
+  left join quiz_moderation m on m.candidateid=q.candidateid
+  left join review_ai_quiz_publication pub on pub.candidateid=q.candidateid
+  left join quiz published on published.quizid=pub.quizid
+ </sql>
+ <sql id="filter">
+  <choose>
+   <when test='status == "PENDING"'>where m.candidateid is null</when>
+   <when test='status == "APPROVED"'>where m.is_approved=1</when>
+   <when test='status == "REJECTED"'>where m.is_approved=0</when>
+  </choose>
+  <if test='query != null and query != ""'>
+   and (strpos(lower(p.name),lower(#{query})) > 0 or strpos(lower(q.question),lower(#{query})) > 0)
+  </if>
+ </sql>
+ <select id="listFiltered" resultType="ReviewQuizCandidate">
+  <include refid="selectCandidate"/><include refid="filter"/>
+  order by
+  <choose>
+   <when test='sort == "ID_DESC"'>q.candidateid desc</when>
+   <when test='sort == "DATE_DESC"'>q.created_at desc,q.candidateid desc</when>
+   <when test='sort == "DATE_ASC"'>q.created_at asc,q.candidateid asc</when>
+   <otherwise>q.candidateid asc</otherwise>
+  </choose>
+  limit 20 offset #{offset}
+ </select>
+ <select id="countFiltered" resultType="int">
+  select count(*) from review_ai_quiz q join product p on p.productid=q.productid
+  left join quiz_moderation m on m.candidateid=q.candidateid
+  <include refid="filter"/>
+ </select>
+ <select id="getCandidate" resultType="ReviewQuizCandidate"><include refid="selectCandidate"/>where q.candidateid=#{value}</select>
+ <select id="getSources" resultType="ReviewQuizSource">
+  select s.reviewid, s.original_reviewid as originalReviewId,s.source_author as sourceAuthor,
+   s.source_content as sourceContent,s.source_created_at as sourceCreatedAt,
+   case when s.reviewid is null then 'DELETED' when m.is_approved=1 and r.content=s.source_content and r.userid=s.source_author then 'APPROVED' when m.is_approved=1 then 'CHANGED'
+     when m.is_approved=0 then 'REJECTED' else 'PENDING' end as sourceStatus
+  from review_ai_quiz_source s left join review r on r.reviewid=s.reviewid left join review_moderation m on m.reviewid=s.reviewid
+  where s.candidateid=#{value} order by s.original_reviewid
+ </select>
+ <select id="lockCandidate" resultType="int" flushCache="true" useCache="false">select candidateid from review_ai_quiz where candidateid=#{value} for update</select>
+ <select id="getVersion" resultType="long">select version from quiz_moderation where candidateid=#{value}</select>
+ <select id="getApproval" resultType="int">select is_approved from quiz_moderation where candidateid=#{value}</select>
+ <insert id="save">
+  insert into quiz_moderation(candidateid,is_approved,reviewed_by,rejection_reason)
+  values(#{candidateId},#{approved},#{username},#{reason})
+  on conflict(candidateid) do update set is_approved=excluded.is_approved,reviewed_by=excluded.reviewed_by,
+   rejection_reason=excluded.rejection_reason,reviewed_at=clock_timestamp(),version=quiz_moderation.version+1
+ </insert>
+ <insert id="insertCandidate" useGeneratedKeys="true" keyProperty="candidateId" keyColumn="candidateid">
+  insert into review_ai_quiz(productid,question,choice1,choice2,choice3,choice4,answer,explanation,generation_request_id,generation_payload_hash,product_content_version)
+  values(#{productId},#{question},#{choice1},#{choice2},#{choice3},#{choice4},#{answer},#{explanation},#{generationRequestId},#{generationPayloadHash},(select content_version from product where productid=#{productId}))
+  on conflict(generation_request_id) do nothing
+ </insert>
+ <select id="lockApprovedSource" resultType="Review">
+  select r.* from review r join review_moderation m on m.reviewid=r.reviewid
+  where r.reviewid=#{reviewId} and r.productid=#{productId} and m.is_approved=1 for share of r,m
+ </select>
+ <insert id="insertSource">
+  insert into review_ai_quiz_source(candidateid,original_reviewid,reviewid,source_author,source_content,source_created_at)
+  values(#{candidateId},#{review.reviewId},#{review.reviewId},#{review.userId},#{review.content},#{review.createdAt})
+ </insert>
+ <select id="getApprovedByProduct" resultType="ReviewQuizCandidate">
+  <include refid="selectCandidate"/>where m.is_approved=1 and q.productid=#{value} order by q.candidateid
+ </select>
+ <select id="getByRequestId" resultType="ReviewQuizCandidate"><include refid="selectCandidate"/>where q.generation_request_id=#{value}</select>
+ <select id="lockPublishedQuiz" resultType="Quiz">select * from quiz where quizid=#{value} for share</select>
+ <select id="getLinkedQuizId" resultType="int">select quizid from review_ai_quiz_publication where candidateid=#{value}</select>
+ <select id="getLinkedCandidateId" resultType="int">select candidateid from review_ai_quiz_publication where quizid=#{value}</select>
+ <insert id="linkPublishedQuiz">
+  insert into review_ai_quiz_publication(candidateid,quizid,candidate_version) values(#{candidateId},#{quizId},#{version})
+  on conflict(candidateid) do update set candidate_version=excluded.candidate_version,linked_at=clock_timestamp()
+ </insert>
+ <select id="getEligiblePublishedQuizIds" resultType="int" flushCache="true" useCache="false">
+  select published.quizid from review_ai_quiz q join product p on p.productid=q.productid join quiz_moderation m on m.candidateid=q.candidateid
+  join review_ai_quiz_publication pub on pub.candidateid=q.candidateid join quiz published on published.quizid=pub.quizid
+  where q.productid=#{value} and <include refid="currentCandidate"/> and m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation
+  order by q.candidateid
+ </select>
+
+ <sql id="currentCandidate">
+ q.product_content_version=p.content_version
+ AND EXISTS(SELECT 1 FROM review_ai_quiz_source source WHERE source.candidateid=q.candidateid)
+ AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_source source
+ LEFT JOIN review r ON r.reviewid=source.reviewid LEFT JOIN review_moderation rm ON rm.reviewid=r.reviewid
+ WHERE source.candidateid=q.candidateid AND (r.reviewid IS NULL OR rm.is_approved IS DISTINCT FROM 1 OR r.content IS DISTINCT FROM source.source_content OR r.userid IS DISTINCT FROM source.source_author))
+ </sql>
+ <select id="isCurrentApproval" resultType="boolean">SELECT count(*)=1 FROM review_ai_quiz q JOIN product p ON p.productid=q.productid
+ JOIN quiz_moderation m ON m.candidateid=q.candidateid WHERE q.candidateid=#{value} AND m.is_approved=1 AND <include refid="currentCandidate"/></select>
+ <select id="lockProductContent" resultType="long" useCache="false" flushCache="true">SELECT content_version FROM product WHERE productid=#{value} FOR SHARE</select>
+ <update id="markReviewedContent">UPDATE review_ai_quiz q SET product_content_version=p.content_version FROM product p WHERE q.productid=p.productid AND q.candidateid=#{value}</update>
+
+ <insert id="publishCandidate" useGeneratedKeys="true" keyProperty="publishedQuizId" keyColumn="quizid">
+ INSERT INTO quiz(productid,question,choice1,choice2,choice3,choice4,answer,explanation,origin)
+ VALUES(#{productId},#{question},#{choice1},#{choice2},#{choice3},#{choice4},#{answer},#{explanation},'REVIEW_AI')
+ </insert>
+ <update id="refreshPublished">UPDATE quiz SET productid=#{productId},question=#{question},choice1=#{choice1},choice2=#{choice2},choice3=#{choice3},choice4=#{choice4},answer=#{answer},explanation=#{explanation},origin='REVIEW_AI' WHERE quizid=#{publishedQuizId}</update>
+ <update id="markReviewQuiz">UPDATE quiz SET origin='REVIEW_AI' WHERE quizid=#{value}</update>
+ <select id="lockPublication" resultType="int" useCache="false" flushCache="true">SELECT q.candidateid FROM review_ai_quiz q JOIN quiz_moderation m ON m.candidateid=q.candidateid JOIN review_ai_quiz_publication pub ON pub.candidateid=q.candidateid WHERE pub.quizid=#{value} FOR SHARE OF q,m,pub</select>
+</mapper>

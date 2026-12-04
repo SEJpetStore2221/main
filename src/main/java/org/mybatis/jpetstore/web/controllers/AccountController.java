@@ -19,12 +19,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.service.AccountService;
 import org.mybatis.jpetstore.service.CatalogService;
+import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -48,6 +50,14 @@ public class AccountController {
   /** The edit account view. */
   private static final String EDIT_ACCOUNT_VIEW = "account/EditAccountForm";
 
+  /**
+   * Session attribute: where to go after signing in. Only {@link #AFTER_SIGNON_QUIZ} is honored, so it cannot be used
+   * to send the user to another site.
+   */
+  public static final String AFTER_SIGNON = "afterSignon";
+  /** The pre-purchase quiz, which needs a signed-in user. */
+  public static final String AFTER_SIGNON_QUIZ = "/quiz";
+
   /** The language list. */
   private static final List<String> LANGUAGE_LIST = Collections.unmodifiableList(Arrays.asList("english", "japanese"));
   /** The category list. */
@@ -60,6 +70,9 @@ public class AccountController {
   /** The catalog service. */
   @Autowired
   private CatalogService catalogService;
+  /** The quiz service (purchased animals and their quiz results). */
+  @Autowired
+  private QuizService quizService;
 
   /**
    * Signon form.
@@ -87,7 +100,7 @@ public class AccountController {
    */
   @PostMapping("/signon")
   public String signon(@RequestParam("username") String username, @RequestParam("password") String password,
-      HttpSession session, Model model) {
+      HttpSession session, Model model, HttpServletRequest request) {
     Account account = accountService.getAccount(username, password);
     if (account == null) {
       model.addAttribute("message", "Invalid username or password.  Signon failed.");
@@ -95,8 +108,12 @@ public class AccountController {
     }
     account.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(account.getFavouriteCategoryId());
+    request.changeSessionId();
     session.setAttribute("accountBean", new AccountSession(account, myList, true));
-    return "redirect:/catalog";
+    // a buyer sent here from the quiz goes back to it
+    Object next = session.getAttribute(AFTER_SIGNON);
+    session.removeAttribute(AFTER_SIGNON);
+    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/catalog";
   }
 
   /**
@@ -158,6 +175,8 @@ public class AccountController {
     AccountSession accountSession = (AccountSession) session.getAttribute("accountBean");
     if (accountSession != null) {
       model.addAttribute("account", accountSession.getAccount());
+      model.addAttribute("purchasedAnimals",
+          quizService.getPurchasedAnimalList(accountSession.getAccount().getUsername()));
     }
     model.addAttribute("languages", LANGUAGE_LIST);
     model.addAttribute("categories", CATEGORY_LIST);

@@ -28,6 +28,25 @@ public class Item implements Serializable {
 
   /** The item id. */
   private String itemId;
+  private int baseQuizCount;
+  private boolean quizReviewRequired;
+
+  public int getBaseQuizCount() {
+    return baseQuizCount;
+  }
+
+  public void setBaseQuizCount(int value) {
+    baseQuizCount = value;
+  }
+
+  public boolean isQuizReviewRequired() {
+    return quizReviewRequired;
+  }
+
+  public void setQuizReviewRequired(boolean value) {
+    quizReviewRequired = value;
+  }
+
   /** The list price. */
   private BigDecimal listPrice;
   /** The unit cost. */
