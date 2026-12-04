@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -81,7 +82,14 @@ public class QuizController {
     QuizSession quizSession = getCurrentQuizSession(session, cart);
     if (quizSession == null) {
       List<String> productIds = getProductIds(cart);
-      quizSession = new QuizSession(productIds, quizService.createQuiz(productIds));
+      String username = getSignedInUsername(session);
+      try {
+        // a returning buyer gets questions not asked in earlier orders of the same animal first
+        quizSession = new QuizSession(productIds, username, quizService.createQuiz(productIds, username));
+      } catch (org.springframework.web.server.ResponseStatusException ex) {
+        model.addAttribute("message", ex.getReason());
+        return ERROR_VIEW;
+      }
       session.setAttribute(QUIZ_SESSION, quizSession);
     }
     model.addAttribute(QUIZ_SESSION, quizSession);
@@ -205,8 +213,20 @@ public class QuizController {
 
   private static QuizSession getCurrentQuizSession(HttpSession session, Cart cart) {
     QuizSession quizSession = (QuizSession) session.getAttribute(QUIZ_SESSION);
-    if (quizSession != null && quizSession.getProductIds().equals(getProductIds(cart))) {
+    // the quiz is per cart animals and per user: signing in (or switching users) picks questions from that user's
+    // history
+    if (quizSession != null && quizSession.getProductIds().equals(getProductIds(cart))
+        && Objects.equals(quizSession.getUsername(), getSignedInUsername(session))) {
       return quizSession;
+    }
+    return null;
+  }
+
+  private static String getSignedInUsername(HttpSession session) {
+    Object bean = session.getAttribute("accountBean");
+    if (bean instanceof AccountController.AccountSession) {
+      AccountController.AccountSession accountSession = (AccountController.AccountSession) bean;
+      return accountSession.isAuthenticated() ? accountSession.getAccount().getUsername() : null;
     }
     return null;
   }
@@ -228,12 +248,18 @@ public class QuizController {
     private static final long serialVersionUID = -4123067409126738512L;
 
     private final List<String> productIds;
+    private final String username;
     private final List<QuizQuestion> questions = new ArrayList<>();
     /** Question shown in the card of each animal, as a position within the questions about that animal. */
     private final Map<String, Integer> positions = new HashMap<>();
 
     public QuizSession(List<String> productIds, List<Quiz> quizList) {
+      this(productIds, null, quizList);
+    }
+
+    public QuizSession(List<String> productIds, String username, List<Quiz> quizList) {
       this.productIds = new ArrayList<>(productIds);
+      this.username = username;
       for (Quiz quiz : quizList) {
         questions.add(new QuizQuestion(quiz));
       }
@@ -241,6 +267,11 @@ public class QuizController {
 
     public List<String> getProductIds() {
       return Collections.unmodifiableList(productIds);
+    }
+
+    /** The user the questions were picked for, or null if nobody was signed in. */
+    public String getUsername() {
+      return username;
     }
 
     public List<QuizQuestion> getQuestions() {
@@ -273,7 +304,9 @@ public class QuizController {
     }
 
     public boolean isPassed() {
-      return getSolvedCount() == questions.size();
+      return !questions.isEmpty() && !productIds.isEmpty()
+          && productIds.stream().allMatch(id -> questions.stream().anyMatch(q -> id.equals(q.getProductId())))
+          && getSolvedCount() == questions.size();
     }
 
     /**

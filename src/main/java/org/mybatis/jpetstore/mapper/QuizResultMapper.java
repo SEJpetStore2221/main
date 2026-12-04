@@ -39,4 +39,10 @@ public interface QuizResultMapper {
    */
   List<PurchasedAnimal> getPurchasedAnimalList(String username);
 
+  /**
+   * Ids of the questions about one animal the user answered in earlier orders, once per order (repeats show how often a
+   * question was asked).
+   */
+  List<Integer> getAnsweredQuizIdList(@Param("username") String username, @Param("productId") String productId);
+
 }

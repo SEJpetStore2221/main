@@ -22,8 +22,11 @@
 <mapper namespace="org.mybatis.jpetstore.mapper.QuizResultMapper">
 
   <insert id="insertQuizResult" parameterType="QuizResult">
-    INSERT INTO QUIZ_RESULT (ORDERID, QUIZID, PRODUCTID, WRONGCHOICES, WRONGCOUNT)
-    VALUES (#{orderId}, #{quizId}, #{productId}, #{wrongChoices}, #{wrongCount})
+    INSERT INTO QUIZ_RESULT (ORDERID, QUIZID, PRODUCTID, WRONGCHOICES, WRONGCOUNT,question_snapshot)
+    SELECT #{orderId},q.quizid,q.productid,#{wrongChoices},#{wrongCount},jsonb_build_object(
+      'productName',p.name,'question',q.question,'choice1',q.choice1,'choice2',q.choice2,'choice3',q.choice3,'choice4',q.choice4,'answer',q.answer,'explanation',q.explanation)
+    FROM quiz q JOIN product p ON p.productid=q.productid WHERE q.quizid=#{quizId} AND q.productid=#{productId}
+
   </insert>
 
   <select id="getQuizResultList" resultType="QuizResult">
@@ -33,14 +36,14 @@
       R.PRODUCTID,
       R.WRONGCHOICES,
       R.WRONGCOUNT,
-      P.NAME AS productName,
-      Q.QUESTION,
-      Q.CHOICE1,
-      Q.CHOICE2,
-      Q.CHOICE3,
-      Q.CHOICE4,
-      Q.ANSWER,
-      Q.EXPLANATION
+      coalesce(R.question_snapshot->>'productName',P.NAME) AS productName,
+      coalesce(R.question_snapshot->>'question',Q.QUESTION) AS QUESTION,
+      coalesce(R.question_snapshot->>'choice1',Q.CHOICE1) AS CHOICE1,
+      coalesce(R.question_snapshot->>'choice2',Q.CHOICE2) AS CHOICE2,
+      coalesce(R.question_snapshot->>'choice3',Q.CHOICE3) AS CHOICE3,
+      coalesce(R.question_snapshot->>'choice4',Q.CHOICE4) AS CHOICE4,
+      coalesce(cast(R.question_snapshot->>'answer' as int),Q.ANSWER) AS ANSWER,
+      coalesce(R.question_snapshot->>'explanation',Q.EXPLANATION) AS EXPLANATION
     FROM QUIZ_RESULT R
     JOIN ORDERS O ON O.ORDERID = R.ORDERID
     JOIN QUIZ Q ON Q.QUIZID = R.QUIZID
@@ -56,7 +59,7 @@
       O.ORDERID,
       O.ORDERDATE,
       I.PRODUCTID,
-      P.NAME AS productName,
+      coalesce(max(L.productname_snapshot),P.NAME) AS productName,
       SUM(L.QUANTITY) AS quantity,
       COALESCE(R.QUIZCOUNT, 0) AS quizCount,
       COALESCE(R.FIRSTTRYCOUNT, 0) AS firstTryCount
@@ -73,6 +76,14 @@
     WHERE O.USERID = #{value}
     GROUP BY O.ORDERID, O.ORDERDATE, I.PRODUCTID, P.NAME, R.QUIZCOUNT, R.FIRSTTRYCOUNT
     ORDER BY O.ORDERID DESC, P.NAME
+  </select>
+
+  <select id="getAnsweredQuizIdList" resultType="int">
+    SELECT R.QUIZID
+    FROM QUIZ_RESULT R
+    JOIN ORDERS O ON O.ORDERID = R.ORDERID
+    WHERE O.USERID = #{username}
+      AND R.PRODUCTID = #{productId}
   </select>
 
 </mapper>

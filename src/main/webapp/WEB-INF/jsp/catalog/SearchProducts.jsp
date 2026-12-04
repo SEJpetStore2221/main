@@ -31,7 +31,7 @@
             <tr>
                 <td><a href="${pageContext.request.contextPath}/catalog/viewProduct?productId=${product.productId}">${product.description}</a></td>
                 <td><b><a href="${pageContext.request.contextPath}/catalog/viewProduct?productId=${product.productId}"><font color="BLACK"> ${product.productId} </font></a></b></td>
-                <td>${product.name}</td>
+                <td><c:out value="${product.name}" /></td>
             </tr>
         </c:forEach>
         <tr>

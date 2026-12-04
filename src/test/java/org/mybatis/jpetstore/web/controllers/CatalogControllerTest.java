@@ -16,9 +16,6 @@
 package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -123,33 +120,33 @@ class CatalogControllerTest {
   }
 
   /**
-   * A guest never sees the review form, and the purchase check is not run.
+   * A guest is asked about with no user, so the page can tell them to sign in.
    */
   @Test
-  void viewProductHidesReviewFormForGuest() {
+  void viewProductAsksReviewStateWithoutUserForGuest() {
     Model model = new ExtendedModelMap();
+    when(reviewService.getWriteState(null, "FI-SW-01")).thenReturn(ReviewService.WriteState.GUEST);
 
     catalogController.viewProduct("FI-SW-01", model, new MockHttpSession());
 
-    assertThat(model.asMap().get("canWriteReview")).isEqualTo(false);
-    verify(reviewService, never()).canWriteReview(anyString(), anyString());
+    assertThat(model.asMap().get("reviewWriteState")).isEqualTo(ReviewService.WriteState.GUEST);
   }
 
   /**
-   * A signed-in user sees the review form when the review service allows it.
+   * A signed-in user gets the review state for their own id.
    */
   @Test
-  void viewProductAsksReviewServiceForSignedInUser() {
+  void viewProductAsksReviewStateForSignedInUser() {
     Model model = new ExtendedModelMap();
     Account account = new Account();
     account.setUsername("j2ee");
     MockHttpSession session = new MockHttpSession();
     session.setAttribute("accountBean", new AccountController.AccountSession(account, List.of(), true));
-    when(reviewService.canWriteReview("j2ee", "FI-SW-01")).thenReturn(true);
+    when(reviewService.getWriteState("j2ee", "FI-SW-01")).thenReturn(ReviewService.WriteState.ALREADY_REVIEWED);
 
     catalogController.viewProduct("FI-SW-01", model, session);
 
-    assertThat(model.asMap().get("canWriteReview")).isEqualTo(true);
+    assertThat(model.asMap().get("reviewWriteState")).isEqualTo(ReviewService.WriteState.ALREADY_REVIEWED);
   }
 
   /**

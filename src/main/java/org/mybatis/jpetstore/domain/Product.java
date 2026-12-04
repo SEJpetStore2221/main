@@ -27,6 +27,16 @@ public class Product implements Serializable {
 
   /** The product id. */
   private String productId;
+  private boolean active = true;
+
+  public boolean isActive() {
+    return active;
+  }
+
+  public void setActive(boolean active) {
+    this.active = active;
+  }
+
   /** The category id. */
   private String categoryId;
   /** The name. */

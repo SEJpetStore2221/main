@@ -17,5 +17,6 @@
 --%>
 <%@ page pageEncoding="UTF-8" %>
     </main>
+<%@ include file="AdminAssistant.jsp" %>
 </body>
 </html>

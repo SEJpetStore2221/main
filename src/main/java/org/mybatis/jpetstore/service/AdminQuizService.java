@@ -88,14 +88,33 @@ public class AdminQuizService {
   public boolean moderate(String username, int candidateId, int approved, String reason, long expectedVersion) {
     requireAdmin(username);
     String cleaned = AdminModerationRules.reason(approved, reason);
+    org.mybatis.jpetstore.domain.ReviewQuizCandidate initial = mapper.getCandidate(candidateId);
+    if (initial == null)
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    // All purchase/publication paths lock product before candidate.
+    mapper.lockProductContent(initial.getProductId());
     if (mapper.lockCandidate(candidateId) == null)
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     Long storedVersion = mapper.getVersion(candidateId);
     AdminModerationRules.version(storedVersion, expectedVersion);
-    if (Integer.valueOf(approved).equals(mapper.getApproval(candidateId)))
+    org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
+
+    if (Integer.valueOf(approved).equals(mapper.getApproval(candidateId))
+        && !(approved == 1 && candidate.isProductChanged()))
       return false;
     if (approved == 1 && mapper.getSources(candidateId).isEmpty())
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 없는 후보는 통과시킬 수 없습니다.");
+    if (approved == 1) {
+      if (mapper.getSources(candidateId).stream().anyMatch(source -> !"APPROVED".equals(source.getSourceStatus())))
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 삭제·변경·반려되었습니다. 현재 승인된 후기로 새 후보를 생성하세요.");
+      for (org.mybatis.jpetstore.domain.ReviewQuizSource source : mapper.getSources(candidateId)) {
+        org.mybatis.jpetstore.domain.Review current = mapper.lockApprovedSource(source.getReviewId(),
+            candidate.getProductId());
+        if (current == null || !java.util.Objects.equals(current.getContent(), source.getSourceContent()))
+          throw new ResponseStatusException(HttpStatus.CONFLICT, "검수 도중 근거 후기가 변경되었습니다.");
+      }
+      mapper.markReviewedContent(candidateId);
+    }
     mapper.save(candidateId, approved, username, approved == 1 ? null : cleaned);
     return true;
   }

@@ -115,7 +115,7 @@
             <td><c:out value="${order.courier}" /></td>
         </tr>
         <tr>
-            <td colspan="2">Status: <c:out value="${order.status}" /></td>
+            <td colspan="2">Status: <c:out value="${order.statusLabel}" /></td>
         </tr>
         <tr>
             <td colspan="2">
@@ -129,19 +129,8 @@
                     </tr>
                     <c:forEach var="lineItem" items="${order.lineItems}">
                         <tr>
-                            <td><a href="${pageContext.request.contextPath}/catalog/viewItem?itemId=${lineItem.item.itemId}">${lineItem.item.itemId}</a></td>
-                            <td><c:if test="${lineItem.item != null}">
-                                ${lineItem.item.attribute1}
-                                ${lineItem.item.attribute2}
-                                ${lineItem.item.attribute3}
-                                ${lineItem.item.attribute4}
-                                ${lineItem.item.attribute5}
-                                ${lineItem.item.product.name}
-                                </c:if>
-                                <c:if test="${lineItem.item == null}">
-                                    <i>{description unavailable}</i>
-                                </c:if>
-                            </td>
+                            <td><a href="${pageContext.request.contextPath}/catalog/viewItem?itemId=${lineItem.itemId}">${lineItem.itemId}</a></td>
+                            <td><c:choose><c:when test="${not empty lineItem.productNameSnapshot}"><c:out value="${lineItem.optionNameSnapshot}"/> <c:out value="${lineItem.productNameSnapshot}"/><c:if test="${not lineItem.snapshotCaptured}"><br/><small>이전 주문의 상품명 참고 정보</small></c:if></c:when><c:when test="${lineItem.item != null}"><c:out value="${lineItem.item.attribute1}"/> <c:out value="${lineItem.item.product.name}"/></c:when><c:otherwise>상품 정보 없음</c:otherwise></c:choose></td>
 
                             <td>${lineItem.quantity}</td>
                             <td>$<fmt:formatNumber value="${lineItem.unitPrice}" pattern="#,##0.00" /></td>

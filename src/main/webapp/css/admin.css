@@ -28,3 +28,5 @@
   .AdminHeader { flex-wrap: wrap; }
   .AdminHeaderActions { gap: .6em; }
 }
+
+.AdminNavigation { flex-wrap: wrap; }

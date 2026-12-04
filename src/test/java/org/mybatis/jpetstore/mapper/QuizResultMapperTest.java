@@ -96,6 +96,20 @@ class QuizResultMapperTest {
     assertThat(mapper.getPurchasedAnimalList("ACID")).isEmpty();
   }
 
+  @Test
+  void answeredQuestionsAreListedOncePerOrderForThatUserAndAnimal() {
+    // j2ee bought bulldogs twice and was asked question 41 both times
+    insertOrder(9002, "j2ee");
+    insertLineItem(9002, 1, "EST-6", 1);
+    mapper.insertQuizResult(new QuizResult(9001, quiz(41, "K9-BD-01"), List.of()));
+    mapper.insertQuizResult(new QuizResult(9001, quiz(45, "K9-BD-01"), List.of()));
+    mapper.insertQuizResult(new QuizResult(9002, quiz(41, "K9-BD-01"), List.of(1)));
+    mapper.insertQuizResult(new QuizResult(9001, quiz(111, "RP-LI-02"), List.of()));
+
+    assertThat(mapper.getAnsweredQuizIdList("j2ee", "K9-BD-01")).containsExactlyInAnyOrder(41, 45, 41);
+    assertThat(mapper.getAnsweredQuizIdList("ACID", "K9-BD-01")).isEmpty();
+  }
+
   private static Quiz quiz(int quizId, String productId) {
     Quiz quiz = new Quiz();
     quiz.setQuizId(quizId);

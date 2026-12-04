@@ -1,0 +1,67 @@
+/**
+ *    Copyright 2010-2026 the original author or authors.
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *       https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ */
+.AdminOperations { padding: 1.5em; text-align: left; }
+.AdminOperations h1 { margin: 0 0 .5em; font-size: 1.7em; }
+.AdminOperations h2 { margin: 0 0 .8em; font-size: 1.15em; }
+.AdminOperations p { padding: .3em 0; }
+.OperationHelp, .OperationCount { color: #666; line-height: 1.6; }
+.OperationFilters { display: flex; flex-wrap: wrap; align-items: end; gap: .8em; padding: 1em 0; }
+.OperationFilters label, .OperationForm label { display: flex; flex-direction: column; gap: .4em; font-weight: bold; }
+.AdminOperations input, .AdminOperations select, .AdminOperations textarea, .AdminOperations button { box-sizing: border-box; font: inherit; padding: .55em; max-width: 100%; }
+.OperationFilters input[type=search] { width: 16em; }
+.OperationPrimary { color: #fff; background: #005e21; border: 1px solid #005e21; cursor: pointer; }
+.OperationPrimary:disabled { opacity: .6; cursor: wait; }
+.OperationTableWrap { overflow-x: auto; }
+.OperationTable { width: 100%; border-collapse: collapse; }
+.OperationTable th, .OperationTable td { padding: .8em; text-align: left; border-bottom: 1px solid #ccc; overflow-wrap: anywhere; }
+.OperationTable th { background: #e2e2e2; }
+.OperationTable td { background: #fff; }
+.OperationTable tbody tr:nth-child(even) td { background: #f6f6f6; }
+.OperationTable small { color: #666; }
+.OperationBadge { display: inline-block; background: #edf5ef; color: #005e21; border-radius: .3em; padding: .2em .5em; white-space: nowrap; }
+.OperationBadge.OperationWarning { color: #854500; background: #fff3db; }
+.OperationLink { white-space: nowrap; }
+.OperationEmpty { text-align: center !important; padding: 2em !important; }
+.OperationPagination { display: flex; justify-content: center; gap: 1em; padding: 1.5em; }
+.OperationDetailGrid { display: grid; grid-template-columns: minmax(0,2fr) minmax(15em,1fr); gap: 1em; margin-top: 1em; }
+.OperationCard { min-width: 0; border: 1px solid #ccc; padding: 1em; margin-bottom: 1em; background: #fff; }
+.OperationCard dl { display: grid; grid-template-columns: 6em minmax(0,1fr); gap: .8em; }
+.OperationCard dd { margin: 0; overflow-wrap: anywhere; }
+.OperationCard dt { font-weight: bold; }
+.OperationEdit { align-self: start; }
+.OperationForm { display: grid; gap: .8em; }
+.OperationForm textarea { width: 100%; resize: vertical; }
+.OperationNotice, .OperationError { padding: 1em; margin: 1em 0; border: 1px solid #005e21; background: #eef7f0; }
+.OperationError { color: #963b32; border-color: #963b32; background: #fff4f2; }
+.OperationReason { white-space: pre-wrap; }
+.AdminOperations a:focus-visible, .AdminOperations button:focus-visible { outline: 2px solid #005e21; outline-offset: 3px; }
+.VisuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media(max-width: 850px) { .OperationDetailGrid { grid-template-columns: minmax(0,1fr); } .OperationTable { min-width: 650px; } .AdminOperations { padding: 1em; } }
+
+.CatalogHeading { display:flex; gap:1em; align-items:center; justify-content:space-between; margin-bottom:1em; }
+.CatalogButton { display:inline-block; padding:.6em 1em; color:#fff !important; }
+.CatalogOptionGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1em; }
+.MetricGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1em; margin:1em 0; }
+.MetricGrid strong { display:block; font-size:1.6em; color:#005e21; overflow-wrap:anywhere; }
+.MetricLink { display:block; color:#333 !important; }
+.MetricLink:hover { background:#eef7f0; }
+.SalesChartWrap { overflow-x:auto; margin:1em 0; }
+.SalesChart { display:flex; align-items:flex-end; gap:4px; height:180px; padding-bottom:2em; min-width:500px; }
+.SalesColumn { flex:1; min-width:28px; height:100%; display:flex; align-items:stretch; justify-content:flex-end; flex-direction:column; position:relative; border-bottom:1px solid #ccc; }
+.SalesColumn span { position:absolute; top:100%; padding-top:.4em; font-size:.75em; white-space:nowrap; }
+.SalesBar { background:#005e21; min-height:1px; max-height:100%; }
+.AdminOperations summary { cursor:pointer; padding:.7em 0; }
+@media(max-width:600px) { .MetricGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .MetricGrid .OperationCard { padding:.7em; } .MetricGrid strong { font-size:1.2em; } .CatalogHeading { flex-wrap:wrap; } }

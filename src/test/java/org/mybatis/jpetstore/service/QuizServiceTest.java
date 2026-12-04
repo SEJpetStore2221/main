@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,24 +71,87 @@ class QuizServiceTest {
   }
 
   @Test
-  void createQuizSkipsAnimalsWithoutQuestions() {
-    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 10));
+  void createQuizRejectsMissingQuestions() {
     when(quizMapper.getQuizListByProduct("NO-QUIZ")).thenReturn(List.of());
-
-    List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02", "NO-QUIZ"));
-
-    assertThat(quiz).hasSize(3).extracting(Quiz::getProductId).containsOnly("FI-FW-02");
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> quizService.createQuiz(List.of("NO-QUIZ")))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   }
 
   @Test
-  void createQuizReturnsFewerQuestionsWhenNotEnoughExist() {
+  void createQuizRequiresThreeBaseQuestions() {
     when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 2));
-    when(quizMapper.getQuizListByProduct("K9-BD-01")).thenReturn(quizList("K9-BD-01", 10));
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> quizService.createQuiz(List.of("FI-FW-02")))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  }
 
-    List<Quiz> quiz = quizService.createQuiz(List.of("FI-FW-02", "K9-BD-01"));
+  @Test
+  void returningBuyerGetsQuestionsNotAskedBeforeFirst() {
+    List<Quiz> base = quizList("FI-FW-02", 5);
+    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(base);
+    // the first three questions were asked in an earlier order
+    when(quizResultMapper.getAnsweredQuizIdList("j2ee", "FI-FW-02"))
+        .thenReturn(List.of(id(base, 0), id(base, 1), id(base, 2)));
 
-    assertThat(quiz).hasSize(5);
-    assertThat(quiz).filteredOn(q -> q.getProductId().equals("FI-FW-02")).hasSize(2);
+    for (int run = 0; run < 20; run++) {
+      List<Integer> picked = ids(quizService.createQuiz(List.of("FI-FW-02"), "j2ee"));
+
+      assertThat(picked).hasSize(3).doesNotHaveDuplicates().contains(id(base, 3), id(base, 4));
+    }
+  }
+
+  @Test
+  void whenEveryQuestionWasAskedTheLeastAskedOnesComeBack() {
+    List<Quiz> base = quizList("FI-FW-02", 4);
+    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(base);
+    // questions 1 and 2 were asked twice, 3 and 4 once
+    when(quizResultMapper.getAnsweredQuizIdList("j2ee", "FI-FW-02"))
+        .thenReturn(List.of(id(base, 0), id(base, 1), id(base, 2), id(base, 3), id(base, 0), id(base, 1)));
+
+    for (int run = 0; run < 20; run++) {
+      List<Integer> picked = ids(quizService.createQuiz(List.of("FI-FW-02"), "j2ee"));
+
+      assertThat(picked).hasSize(3).doesNotHaveDuplicates().contains(id(base, 2), id(base, 3));
+    }
+  }
+
+  @Test
+  void reviewBasedQuestionIsAlsoPickedFromOnesNotAskedBefore() {
+    List<Quiz> base = quizList("FI-FW-02", 3);
+    List<Quiz> review = quizList("REVIEW", 2);
+    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(base);
+    when(quizMapper.getReviewQuizListByProduct("FI-FW-02")).thenReturn(review);
+    // every base question and the first review question were asked before
+    when(quizResultMapper.getAnsweredQuizIdList("j2ee", "FI-FW-02"))
+        .thenReturn(List.of(id(base, 0), id(base, 1), id(base, 2), id(review, 0)));
+
+    for (int run = 0; run < 20; run++) {
+      List<Integer> picked = ids(quizService.createQuiz(List.of("FI-FW-02"), "j2ee"));
+
+      // base questions run out, so the asked ones are reused; the review question is the new one
+      assertThat(picked).hasSize(4).containsExactlyInAnyOrder(id(base, 0), id(base, 1), id(base, 2), id(review, 1));
+    }
+  }
+
+  @Test
+  void quizWithoutSignedInUserDoesNotLookAtHistory() {
+    when(quizMapper.getQuizListByProduct("FI-FW-02")).thenReturn(quizList("FI-FW-02", 5));
+
+    assertThat(quizService.createQuiz(List.of("FI-FW-02"), null)).hasSize(3);
+
+    verify(quizResultMapper, never()).getAnsweredQuizIdList(org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.any());
+  }
+
+  private static int id(List<Quiz> quizList, int index) {
+    return quizList.get(index).getQuizId();
+  }
+
+  private static List<Integer> ids(List<Quiz> quizList) {
+    List<Integer> ids = new ArrayList<>();
+    for (Quiz quiz : quizList) {
+      ids.add(quiz.getQuizId());
+    }
+    return ids;
   }
 
   private static List<Quiz> quizList(String productId, int count) {

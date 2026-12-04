@@ -27,7 +27,7 @@
       NAME,
       DESCN as description,
       CATEGORY as categoryId
-    FROM PRODUCT
+    FROM PRODUCT WHERE active=true
     ORDER BY PRODUCTID
   </select>
 
@@ -59,6 +59,7 @@
       1 - (e.embedding <=> CAST(#{queryVector} AS vector)) as similarity
     FROM product_embedding e
     JOIN PRODUCT p ON p.PRODUCTID = e.productid
+    WHERE p.active=true
     ORDER BY e.embedding <=> CAST(#{queryVector} AS vector)
     LIMIT #{limit}
     ]]>

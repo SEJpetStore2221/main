@@ -22,8 +22,9 @@
 
 <div id="Catalog">
 
-    <h2>${product.name}</h2>
+    <h2><c:out value="${product.name}" /></h2>
 
+    <c:if test="${not product.active}"><p>현재 판매 중지된 상품입니다.</p></c:if>
     <table>
         <tr>
             <th>Item ID</th>
@@ -36,7 +37,7 @@
             <tr>
                 <td><a href="${pageContext.request.contextPath}/catalog/viewItem?itemId=${item.itemId}">${item.itemId}</a></td>
                 <td>${item.product.productId}</td>
-                <td>${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name}</td>
+                <td><c:out value="${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name}" /></td>
                 <td><fmt:formatNumber value="${item.listPrice}" pattern="$#,##0.00" /></td>
                 <td><a class="Button" href="${pageContext.request.contextPath}/cart/addItem?workingItemId=${item.itemId}">Add to Cart</a></td>
             </tr>
@@ -61,7 +62,7 @@
                 <tr><th>작성자</th><th>별점</th><th>내용</th><th>작성일</th><th>&nbsp;</th></tr>
                 <c:forEach var="review" items="${reviewList}">
                     <tr>
-                        <td>${review.userId}</td>
+                        <td><c:out value="${review.userId}" /></td>
                         <td><c:forEach begin="1" end="${review.star}">★</c:forEach></td>
                         <td><c:out value="${review.content}" /></td>
                         <td>${review.createdAt.toLocalDate()}</td>
@@ -81,9 +82,9 @@
         </c:otherwise>
     </c:choose>
 
+    <h3 id="review-form">리뷰 쓰기</h3>
     <c:choose>
-        <c:when test="${canWriteReview}">
-            <h3>리뷰 쓰기</h3>
+        <c:when test="${reviewWriteState == 'CAN_WRITE'}">
             <form method="post" action="${pageContext.request.contextPath}/review/add">
                 <input type="hidden" name="productId" value="${product.productId}" />
                 별점:
@@ -100,10 +101,17 @@
                 <button type="submit">리뷰 등록</button>
             </form>
         </c:when>
-        <c:when test="${sessionScope.accountBean.authenticated}">
-            <p>구매한 회원만 리뷰를 쓸 수 있어요.</p>
+        <c:when test="${reviewWriteState == 'ALREADY_REVIEWED'}">
+            <p>이미 이 상품에 리뷰를 작성했어요. 다시 쓰려면 위 목록에서 내 리뷰를 삭제한 뒤 작성해 주세요.</p>
         </c:when>
+        <c:when test="${reviewWriteState == 'NOT_PURCHASED'}">
+            <p>이 동물을 구매한 회원만 리뷰를 쓸 수 있어요. 구매한 뒤 이 화면에서 리뷰를 남겨 주세요.</p>
+        </c:when>
+        <c:otherwise>
+            <p><a href="${pageContext.request.contextPath}/account">로그인</a>하고 이 동물을 구매하면 리뷰를 쓸 수 있어요.</p>
+        </c:otherwise>
     </c:choose>
+
 </div>
 
 <%@ include file="../common/IncludeBottom.jsp"%>

@@ -29,7 +29,9 @@
      http://mybatis.org/schema/mybatis-spring http://mybatis.org/schema/mybatis-spring.xsd">
 
     <!-- 환경변수 DB_URL / DB_USER / DB_PASSWORD 로 덮어쓸 수 있음. 기본값은 docker-compose.yaml 의 로컬 DB -->
-    <context:property-placeholder />
+    <!-- Share plain KEY=VALUE local settings with the existing AI generation service.
+         System/environment values retain precedence; the optional file is never packaged. -->
+    <context:property-placeholder location="file:${jpetstore.envFile:./.env}" ignore-resource-not-found="true" />
 
     <!-- ponytail: 커넥션 풀 없음(요청마다 새 연결). 동시 접속이 늘면 HikariCP 로 교체 -->
     <bean id="dataSource" class="org.springframework.jdbc.datasource.DriverManagerDataSource">

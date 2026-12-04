@@ -36,7 +36,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 class AdminAccessInterceptorTest {
   private final AdminAccessService access = mock(AdminAccessService.class);
-  private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminController(), new FutureAdminController())
+  private final org.mybatis.jpetstore.service.AdminCatalogService catalog = mock(
+      org.mybatis.jpetstore.service.AdminCatalogService.class);
+  private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AdminController(catalog), new FutureAdminController())
       .setControllerAdvice(new AdminNavigationAdvice(access))
       .addMappedInterceptors(new String[] { "/admin", "/admin/**" }, new AdminAccessInterceptor(access)).build();
 
@@ -57,9 +59,13 @@ class AdminAccessInterceptorTest {
   }
 
   @Test
-  void adminEntryRedirectsToReviews() throws Exception {
-    mvc.perform(get("/admin/").session(login("admin"))).andExpect(redirectedUrl("/admin/reviews"));
-    mvc.perform(get("/admin").session(login("admin"))).andExpect(redirectedUrl("/admin/reviews"));
+  void adminEntryShowsDashboard() throws Exception {
+    when(catalog.period(any(), any(), any())).thenReturn(new java.util.HashMap<>());
+    when(catalog.report(any(), any(), anyInt())).thenReturn(java.util.Map.of("rankingCount", 0));
+    mvc.perform(get("/admin/").session(login("admin"))).andExpect(result -> org.assertj.core.api.Assertions
+        .assertThat(result.getModelAndView().getViewName()).isEqualTo("admin/Reports"));
+    mvc.perform(get("/admin").session(login("admin"))).andExpect(result -> org.assertj.core.api.Assertions
+        .assertThat(result.getModelAndView().getViewName()).isEqualTo("admin/Reports"));
     verify(access, times(2)).requireAdmin("admin");
   }
 

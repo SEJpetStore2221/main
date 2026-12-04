@@ -29,10 +29,10 @@
             <td><b> ${item.itemId} </b></td>
         </tr>
         <tr>
-            <td><b><font size="4"> ${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name} </font></b></td>
+            <td><b><font size="4"> <c:out value="${item.attribute1} ${item.attribute2} ${item.attribute3} ${item.attribute4} ${item.attribute5} ${product.name}" /> </font></b></td>
         </tr>
         <tr>
-            <td>${product.name}</td>
+            <td><c:out value="${product.name}" /></td>
         </tr>
         <tr>
             <td>

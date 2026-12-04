@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+       Copyright 2010-2026 the original author or authors.
+
+       Licensed under the Apache License, Version 2.0 (the "License");
+       you may not use this file except in compliance with the License.
+       You may obtain a copy of the License at
+
+          https://www.apache.org/licenses/LICENSE-2.0
+
+       Unless required by applicable law or agreed to in writing, software
+       distributed under the License is distributed on an "AS IS" BASIS,
+       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+       See the License for the specific language governing permissions and
+       limitations under the License.
+
+-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="org.mybatis.jpetstore.mapper.AdminCatalogMapper">
+ <sql id="productFilter"><where>
+  <if test='status == "ACTIVE"'>p.active=true</if><if test='status == "ARCHIVED"'>p.active=false</if>
+  <if test='category != ""'>AND p.category=#{category}</if>
+  <if test='query != ""'>AND (position(lower(#{query}) in lower(p.name))>0 OR position(lower(#{query}) in lower(p.productid))>0)</if>
+ </where></sql>
+ <select id="products" resultType="map">
+  SELECT p.productid AS "productId",p.name,p.category,p.active,p.version,
+   (SELECT count(*) FROM item i WHERE i.productid=p.productid) AS "optionCount",
+   (SELECT min(listprice) FROM item i WHERE i.productid=p.productid) AS "minPrice"
+  FROM product p <include refid="productFilter"/>
+  ORDER BY <choose><when test='sort == "ID"'>p.productid</when><otherwise>p.name,p.productid</otherwise></choose>
+  LIMIT 20 OFFSET #{offset}
+ </select>
+ <select id="countProducts" resultType="int">SELECT count(*) FROM product p <include refid="productFilter"/></select>
+ <select id="product" resultType="map">SELECT productid AS "productId",name,category,descn AS description,active,version,
+ content_version AS "contentVersion",quiz_review_required AS "quizReviewRequired",
+ (SELECT count(*) FROM quiz q WHERE q.productid=product.productid AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0
+ AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)) AS "baseQuizCount"
+ FROM product WHERE productid=#{value}</select>
+ <select id="lockProduct" resultType="map">SELECT productid AS "productId",name,category,descn AS description,active,version,
+ content_version AS "contentVersion",quiz_review_required AS "quizReviewRequired",
+ (SELECT count(*) FROM quiz q WHERE q.productid=product.productid AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0
+ AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)) AS "baseQuizCount"
+ FROM product WHERE productid=#{value} FOR UPDATE</select>
+ <select id="options" resultType="map">
+  SELECT i.itemid AS "itemId",i.attr1 AS label,i.listprice AS price,v.qty FROM item i JOIN inventory v ON v.itemid=i.itemid
+  WHERE i.productid=#{value} ORDER BY i.itemid
+ </select>
+ <select id="categories" resultType="map">SELECT catid AS id,name FROM category ORDER BY catid</select>
+ <insert id="insertProduct">INSERT INTO product(productid,name,category,descn,active) VALUES(#{id},#{name},#{category},#{description},#{active})</insert>
+ <update id="saveProduct">UPDATE product SET name=#{name},category=#{category},descn=#{description},active=#{active},version=version+1,content_version=content_version+#{contentIncrement},quiz_review_required=#{quizReviewRequired} WHERE productid=#{id} AND version=#{version}</update>
+ <insert id="insertOption">INSERT INTO item(itemid,productid,listprice,unitcost,status,attr1) VALUES(#{itemId},#{id},#{price},0,'P',#{label})</insert>
+ <insert id="insertInventory">INSERT INTO inventory(itemid,qty) VALUES(#{id},#{qty})</insert>
+ <update id="saveOption">UPDATE item SET attr1=#{label},listprice=#{price} WHERE itemid=#{itemId} AND productid=#{id}</update>
+ <update id="advanceVersion">UPDATE product SET version=version+1 WHERE productid=#{value}</update>
+ <insert id="event">INSERT INTO admin_product_event(productid,actor,action,detail,reason) VALUES(#{id},#{user},#{action},#{detail},#{reason})</insert>
+ <select id="history" resultType="map">SELECT actor,action,detail,reason,to_char(created_at,'YYYY-MM-DD HH24:MI:SS') AS "createdAt" FROM admin_product_event WHERE productid=#{value} ORDER BY id DESC LIMIT 100</select>
+ <sql id="period">o.orderdate &gt;= cast(#{from} as date) AND o.orderdate &lt; cast(#{to} as date)+interval '1 day'</sql>
+ <select id="totals" resultType="map">
+  SELECT count(*) AS orders,coalesce(sum(o.totalprice),0) AS amount,coalesce(avg(o.totalprice),0) AS average,
+   coalesce((SELECT sum(l.quantity) FROM lineitem l JOIN orders o ON o.orderid=l.orderid WHERE <include refid="period"/>),0) AS units
+  FROM orders o WHERE <include refid="period"/>
+ </select>
+ <select id="daily" resultType="map">
+  SELECT to_char(d.day,'YYYY-MM-DD') AS day,coalesce(sum(o.totalprice),0) AS amount,count(o.orderid) AS orders
+  FROM generate_series(cast(#{from} as date),cast(#{to} as date),interval '1 day') d(day)
+  LEFT JOIN orders o ON o.orderdate &gt;= d.day AND o.orderdate &lt; d.day+interval '1 day'
+  GROUP BY d.day ORDER BY d.day
+ </select>
+ <select id="ranking" resultType="map">
+  SELECT coalesce(l.productid_snapshot,i.productid) AS "productId",coalesce(max(p.name),max(l.productname_snapshot),i.productid) AS name,sum(l.quantity) AS units,
+   sum(l.quantity*l.unitprice) AS amount,count(DISTINCT o.orderid) AS orders
+  FROM orders o JOIN lineitem l ON l.orderid=o.orderid JOIN item i ON i.itemid=l.itemid
+  LEFT JOIN product p ON p.productid=coalesce(l.productid_snapshot,i.productid) WHERE <include refid="period"/>
+  GROUP BY coalesce(l.productid_snapshot,i.productid),i.productid ORDER BY amount DESC,coalesce(l.productid_snapshot,i.productid) LIMIT 20 OFFSET #{offset}
+ </select>
+ <select id="rankingCount" resultType="int">
+  SELECT count(DISTINCT coalesce(l.productid_snapshot,i.productid)) FROM orders o JOIN lineitem l ON l.orderid=o.orderid JOIN item i ON i.itemid=l.itemid WHERE <include refid="period"/>
+ </select>
+ <select id="workload" resultType="map">
+  SELECT (SELECT count(*) FROM orders o JOIN orderstatus s ON s.orderid=o.orderid AND s.linenum=(SELECT max(x.linenum) FROM orderstatus x WHERE x.orderid=o.orderid) WHERE s.status='P') AS preparing,
+   (SELECT count(*) FROM inventory WHERE qty &lt;= 0) AS "outOfStock",
+   (SELECT count(*) FROM inventory WHERE qty BETWEEN 1 AND 10) AS "lowStock",
+   (SELECT count(*) FROM review r LEFT JOIN review_moderation m ON m.reviewid=r.reviewid WHERE m.reviewid IS NULL) AS "pendingReviews",
+   (SELECT count(*) FROM review_ai_quiz q LEFT JOIN quiz_moderation m ON m.candidateid=q.candidateid WHERE m.candidateid IS NULL) AS "pendingQuizzes",
+   (SELECT count(*) FROM product WHERE active=true) AS "activeProducts"
+ </select>
+</mapper>

@@ -16,7 +16,9 @@
 package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,7 +75,7 @@ class QuizControllerTest {
   @Test
   void viewQuizCreatesQuizForAnimalsInCart() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(List.of("FI-FW-02"))).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(eq(List.of("FI-FW-02")), any())).thenReturn(quizList("FI-FW-02", 3));
     Model model = new ExtendedModelMap();
 
     String view = quizController.viewQuiz(session, model);
@@ -88,31 +90,31 @@ class QuizControllerTest {
   @Test
   void viewQuizKeepsQuizWhileCartAnimalsAreTheSame() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
 
     quizController.viewQuiz(session, new ExtendedModelMap());
     quizController.viewQuiz(session, new ExtendedModelMap());
 
-    verify(quizService, times(1)).createQuiz(anyCollection());
+    verify(quizService, times(1)).createQuiz(anyCollection(), any());
   }
 
   @Test
   void viewQuizCreatesNewQuizWhenCartAnimalsChange() {
     Cart cart = cartWith("FI-FW-02");
     session.setAttribute("cart", cart);
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     cart.addItem(item("K9-BD-01"), true);
     quizController.viewQuiz(session, new ExtendedModelMap());
 
-    verify(quizService, times(2)).createQuiz(anyCollection());
+    verify(quizService, times(2)).createQuiz(anyCollection(), any());
   }
 
   @Test
   void wrongChoiceIsCrossedOutAndAnswerIsHiddenUntilSolved() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 1));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 1));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     // answer is 2 (see quizList)
@@ -130,7 +132,7 @@ class QuizControllerTest {
   @Test
   void crossedOutChoiceCannotBeChosenAgain() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 1));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 1));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.answer(0, 1, session);
@@ -142,7 +144,7 @@ class QuizControllerTest {
   @Test
   void correctChoiceSolvesQuestionAndShowsExplanation() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 1));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 1));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.answer(0, 3, session);
@@ -159,7 +161,7 @@ class QuizControllerTest {
   @Test
   void quizIsPassedOnlyWhenEveryQuestionIsSolved() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.answer(0, 2, session);
@@ -173,7 +175,7 @@ class QuizControllerTest {
   @Test
   void firstTryCountOnlyCountsQuestionsSolvedWithoutWrongChoice() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.answer(0, 2, session); // right first time
@@ -190,7 +192,7 @@ class QuizControllerTest {
   void passedQuizNoLongerCountsWhenCartAnimalsChange() {
     Cart cart = cartWith("FI-FW-02");
     session.setAttribute("cart", cart);
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 1));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 1));
     quizController.viewQuiz(session, new ExtendedModelMap());
     quizController.answer(0, 2, session);
     assertThat(QuizController.isPassed(session)).isTrue();
@@ -212,7 +214,7 @@ class QuizControllerTest {
   @Test
   void correctAnswerKeepsCardOnQuestionUntilNextIsPressed() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     String view = quizController.answer(0, 2, session);
@@ -234,7 +236,7 @@ class QuizControllerTest {
   @Test
   void wrongAnswerKeepsCardOnSameQuestion() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.answer(0, 1, session);
@@ -245,7 +247,7 @@ class QuizControllerTest {
   @Test
   void cardCanGoBackToSolvedQuestionAndForwardAgain() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
     quizController.answer(0, 2, session);
     quizController.move(1, session);
@@ -268,7 +270,7 @@ class QuizControllerTest {
   @Test
   void cardCannotSkipAheadOfUnsolvedQuestion() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 3));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     quizController.move(2, session);
@@ -285,7 +287,7 @@ class QuizControllerTest {
     session.setAttribute("cart", cart);
     List<Quiz> quizList = new ArrayList<>(quizList("FI-FW-02", 3));
     quizList.addAll(quizList("K9-BD-01", 3));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList);
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList);
     quizController.viewQuiz(session, new ExtendedModelMap());
 
     String view = quizController.answer(3, 2, session);
@@ -299,6 +301,33 @@ class QuizControllerTest {
     assertThat(animals.get(1).getCurrentIndex()).isEqualTo(3);
     assertThat(animals.get(1).getNextIndex()).isEqualTo(4);
     assertThat(animals.get(1).getSolvedCount()).isEqualTo(1);
+  }
+
+  @Test
+  void signedInUserGetsQuestionsPickedFromTheirOwnHistory() {
+    signOn("j2ee");
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection(), eq("j2ee"))).thenReturn(quizList("FI-FW-02", 3));
+
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    verify(quizService).createQuiz(List.of("FI-FW-02"), "j2ee");
+    assertThat(quizSession().getUsername()).isEqualTo("j2ee");
+  }
+
+  @Test
+  void signingInAfterStartingQuizPicksQuestionsForThatUser() {
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
+    quizController.viewQuiz(session, new ExtendedModelMap());
+    assertThat(quizSession().getUsername()).isNull();
+
+    signOn("j2ee");
+    quizController.viewQuiz(session, new ExtendedModelMap());
+
+    verify(quizService).createQuiz(List.of("FI-FW-02"), null);
+    verify(quizService).createQuiz(List.of("FI-FW-02"), "j2ee");
+    assertThat(quizSession().getUsername()).isEqualTo("j2ee");
   }
 
   private QuizSession quizSession() {
@@ -343,7 +372,7 @@ class QuizControllerTest {
   @Test
   void quizResultsToSaveKeepWrongChoicesInOrder() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
-    when(quizService.createQuiz(anyCollection())).thenReturn(quizList("FI-FW-02", 2));
+    when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 2));
     quizController.viewQuiz(session, new ExtendedModelMap());
     quizController.answer(0, 4, session);
     quizController.answer(0, 1, session);
