@@ -47,7 +47,7 @@ class AdminCatalogControllerTest {
   @Test
   void csrfAndLoginAreRequired() throws Exception {
     mvc.perform(post("/admin/products").session(login()).param("csrf", "bad")).andExpect(status().isForbidden());
-    mvc.perform(get("/admin/sales")).andExpect(status().isForbidden());
+    mvc.perform(get("/admin/")).andExpect(status().isForbidden());
     mvc.perform(get("/admin/products")).andExpect(status().isForbidden());
     verify(service, never()).create(any(), any());
   }

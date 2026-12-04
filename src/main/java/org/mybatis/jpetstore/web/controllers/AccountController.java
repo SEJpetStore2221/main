@@ -19,12 +19,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.service.AccountService;
-import org.mybatis.jpetstore.service.AdminAccessService;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,9 +59,6 @@ public class AccountController {
   /** The account service. */
   @Autowired
   private AccountService accountService;
-  @Autowired
-  private AdminAccessService adminAccessService;
-
   /** The catalog service. */
   @Autowired
   private CatalogService catalogService;
@@ -95,36 +92,17 @@ public class AccountController {
    */
   @PostMapping("/signon")
   public String signon(@RequestParam("username") String username, @RequestParam("password") String password,
-      HttpSession session, Model model) {
-    return authenticate(username, password, session, model, false);
-  }
-
-  @GetMapping("/admin")
-  public String adminSignonForm() {
-    return "account/AdminSignonForm";
-  }
-
-  @PostMapping("/admin/signon")
-  public String adminSignon(@RequestParam("username") String username, @RequestParam("password") String password,
-      HttpSession session, Model model) {
-    return authenticate(username, password, session, model, true);
-  }
-
-  private String authenticate(String username, String password, HttpSession session, Model model, boolean admin) {
-    String view = admin ? "account/AdminSignonForm" : SIGNON_VIEW;
+      HttpSession session, Model model, HttpServletRequest request) {
     Account account = accountService.getAccount(username, password);
     if (account == null) {
       model.addAttribute("message", "Invalid username or password.  Signon failed.");
-      return view;
-    }
-    if (admin && !adminAccessService.isAdmin(account.getUsername())) {
-      model.addAttribute("message", "관리자 권한이 있는 계정으로 로그인해 주세요.");
-      return view;
+      return SIGNON_VIEW;
     }
     account.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(account.getFavouriteCategoryId());
+    request.changeSessionId();
     session.setAttribute("accountBean", new AccountSession(account, myList, true));
-    return admin ? "redirect:/admin/" : "redirect:/catalog";
+    return "redirect:/catalog";
   }
 
   /**

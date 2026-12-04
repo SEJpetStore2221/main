@@ -48,7 +48,7 @@ class AdminReportsControllerTest {
     when(service.period(eq("admin"), anyString(), anyString())).thenReturn(Map.of());
     when(service.report(eq("admin"), anyMap(), eq(1))).thenReturn(Map.of("rankingCount", 0));
     controller.index(Map.of(), session(), new ExtendedModelMap());
-    controller.sales(Map.of(), session(), new ExtendedModelMap());
+    controller.index(Map.of(), session(), new ExtendedModelMap());
     verify(service, times(2)).period("admin", today.minusDays(6).toString(), today.toString());
   }
 
@@ -62,7 +62,7 @@ class AdminReportsControllerTest {
     when(service.period("admin", "2026-11-01", "2026-12-15")).thenReturn(filter);
     when(service.report("admin", filter, 2)).thenReturn(Map.of("daily", daily, "rankingCount", 25));
     ExtendedModelMap model = new ExtendedModelMap();
-    controller.sales(Map.of("from", "2026-11-01", "to", "2026-12-15", "page", "2", "dailyPage", "2"), session(), model);
+    controller.index(Map.of("from", "2026-11-01", "to", "2026-12-15", "page", "2", "dailyPage", "2"), session(), model);
     assertThat(model.get("daily")).isSameAs(daily);
     List<?> rows = (List<?>) model.get("dailyRows");
     assertThat(rows).hasSize(20);
@@ -70,7 +70,7 @@ class AdminReportsControllerTest {
     assertThat(rows.get(19)).isEqualTo(daily.get(5));
     assertThat(model).containsEntry("page", 2).containsEntry("dailyPage", 2).containsEntry("dailyPages", 3)
         .containsEntry("dailyStart", 21).containsEntry("dailyEnd", 40).containsEntry("dailyOpen", true);
-    controller.sales(Map.of("from", "2026-11-01", "to", "2026-12-15", "page", "2", "dailyPage", "999"), session(),
+    controller.index(Map.of("from", "2026-11-01", "to", "2026-12-15", "page", "2", "dailyPage", "999"), session(),
         model);
     assertThat((List<?>) model.get("dailyRows")).hasSize(5);
     assertThat(model).containsEntry("dailyPage", 3).containsEntry("dailyEnd", 45);
@@ -79,8 +79,29 @@ class AdminReportsControllerTest {
   @Test
   void invalidDailyPageIsRejected() {
     when(service.period(anyString(), anyString(), anyString())).thenReturn(Map.of());
-    assertThatThrownBy(() -> controller.sales(Map.of("dailyPage", "0"), session(), new ExtendedModelMap()))
+    assertThatThrownBy(() -> controller.index(Map.of("dailyPage", "0"), session(), new ExtendedModelMap()))
         .isInstanceOf(ResponseStatusException.class);
     verify(service, never()).report(anyString(), anyMap(), anyInt());
+  }
+
+  @Test
+  void rankingNavigationDoesNotForceDailyTableOpen() {
+    when(service.period(anyString(), anyString(), anyString())).thenReturn(Map.of());
+    when(service.report(anyString(), anyMap(), anyInt())).thenReturn(Map.of("rankingCount", 25));
+    ExtendedModelMap model = new ExtendedModelMap();
+    controller.index(Map.of("page", "2", "dailyPage", "1", "dailyOpen", "false"), session(), model);
+    assertThat(model).containsEntry("dailyOpen", false);
+    controller.index(Map.of("page", "2", "dailyPage", "1", "dailyOpen", "true"), session(), model);
+    assertThat(model).containsEntry("dailyOpen", true);
+  }
+
+  @Test
+  void oldSalesAddressRedirectsWithPeriodAndPage() {
+    org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap redirect = new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap();
+    assertThat(
+        controller.sales(Map.of("from", "2026-11-01", "to", "2026-12-01", "page", "2", "dailyOpen", "false"), redirect))
+            .isEqualTo("redirect:/admin/");
+    assertThat(redirect).containsEntry("from", "2026-11-01").containsEntry("to", "2026-12-01")
+        .containsEntry("page", "2").containsEntry("dailyOpen", "false");
   }
 }

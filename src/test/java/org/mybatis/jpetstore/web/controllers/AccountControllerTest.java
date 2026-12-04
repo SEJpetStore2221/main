@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.service.AccountService;
-import org.mybatis.jpetstore.service.AdminAccessService;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
@@ -55,9 +56,6 @@ class AccountControllerTest {
   /** The quiz service. */
   @Mock
   private QuizService quizService;
-
-  @Mock
-  private AdminAccessService adminAccessService;
 
   /** The account controller. */
   @InjectMocks
@@ -80,7 +78,7 @@ class AccountControllerTest {
     Model model = new ExtendedModelMap();
     when(accountService.getAccount("bad", "bad")).thenReturn(null);
 
-    String view = accountController.signon("bad", "bad", session, model);
+    String view = accountController.signon("bad", "bad", session, model, mock(HttpServletRequest.class));
 
     assertThat(view).isEqualTo("account/SignonForm");
     assertThat(model.asMap()).containsKey("message");
@@ -99,7 +97,7 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
     when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
 
-    String view = accountController.signon("j2ee", "j2ee", session, model);
+    String view = accountController.signon("j2ee", "j2ee", session, model, mock(HttpServletRequest.class));
 
     assertThat(view).isEqualTo("redirect:/catalog");
   }
@@ -224,42 +222,34 @@ class AccountControllerTest {
   }
 
   @Test
-  void adminLoginRequiresRoleBeforeCreatingSession() {
-    Account account = new Account();
-    account.setUsername("user");
-    when(accountService.getAccount("user", "pw")).thenReturn(account);
+  void successfulLoginRotatesSessionIdAndPreservesCart() {
     MockHttpSession session = new MockHttpSession();
-    Model model = new ExtendedModelMap();
-    assertThat(accountController.adminSignon("user", "pw", session, model)).isEqualTo("account/AdminSignonForm");
-    assertThat(session.getAttribute("accountBean")).isNull();
-    assertThat(model.asMap()).containsKey("message");
-    org.mockito.Mockito.verifyNoInteractions(catalogService);
-  }
-
-  @Test
-  void adminLoginUsesExistingCredentialsAndRedirectsToDashboard() {
+    Object cart = new Object();
+    session.setAttribute("cartBean", cart);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setSession(session);
+    String before = session.getId();
     Account account = new Account();
-    account.setUsername("admin");
-    account.setPassword("pw");
+    account.setUsername("j2ee");
     account.setFavouriteCategoryId("FISH");
-    when(accountService.getAccount("admin", "pw")).thenReturn(account);
-    when(adminAccessService.isAdmin("admin")).thenReturn(true);
+    when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
     when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
-    MockHttpSession session = new MockHttpSession();
-    assertThat(accountController.adminSignon("admin", "pw", session, new ExtendedModelMap()))
-        .isEqualTo("redirect:/admin/");
-    AccountController.AccountSession login = (AccountController.AccountSession) session.getAttribute("accountBean");
-    assertThat(login.isAuthenticated()).isTrue();
-    assertThat(login.getAccount().getPassword()).isNull();
+    assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
+        .isEqualTo("redirect:/catalog");
+    assertThat(session.getId()).isNotEqualTo(before);
+    assertThat(session.getAttribute("cartBean")).isSameAs(cart);
+    assertThat(((AccountController.AccountSession) session.getAttribute("accountBean")).isAuthenticated()).isTrue();
   }
 
   @Test
-  void invalidAdminCredentialsStayOnAdminEntry() {
+  void failedLoginDoesNotRotateOrAuthenticate() {
     MockHttpSession session = new MockHttpSession();
-    assertThat(accountController.adminSignon("bad", "bad", session, new ExtendedModelMap()))
-        .isEqualTo("account/AdminSignonForm");
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setSession(session);
+    String before = session.getId();
+    assertThat(accountController.signon("bad", "bad", session, new ExtendedModelMap(), request))
+        .isEqualTo("account/SignonForm");
+    assertThat(session.getId()).isEqualTo(before);
     assertThat(session.getAttribute("accountBean")).isNull();
-    org.mockito.Mockito.verifyNoInteractions(adminAccessService);
-    assertThat(accountController.adminSignonForm()).isEqualTo("account/AdminSignonForm");
   }
 }
