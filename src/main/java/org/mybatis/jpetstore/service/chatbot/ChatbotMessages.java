@@ -148,7 +148,10 @@ public final class ChatbotMessages {
 
   // ---- 퀴즈 / 후기 ----
 
+  /** 로그인 후: 퀴즈 안내 + 퀴즈 링크. */
   public static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!";
+  /** 로그인 전: 결제(주문)는 로그인해야 할 수 있어서 로그인부터 안내한다. */
+  public static final String QUIZ_GUIDE_BEFORE_LOGIN = "퀴즈는 결제할 때 나와서 먼저 로그인이 필요해요.\n로그인한 뒤 장바구니에 담고 결제하면 동물별 3문제 퀴즈가 나와요!";
   public static final String REVIEW_COMING_SOON = "구매자 후기 질문 기능은 준비 중이에요. 곧 실제 구매자 후기를 근거로 답해드릴게요!";
 
   // ---- 입력 검사 (ChatInputGuard) ----

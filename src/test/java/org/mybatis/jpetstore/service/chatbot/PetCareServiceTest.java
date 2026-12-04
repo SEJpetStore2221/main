@@ -124,11 +124,18 @@ class PetCareServiceTest {
   }
 
   @Test
-  void quizGuideLinksToQuizPage() {
-    ChatReply reply = new AdoptionQuizService().start();
+  void quizGuideLinksToQuizPageAfterLogin() {
+    ChatReply reply = new AdoptionQuizService().start(new org.mybatis.jpetstore.domain.Account());
     assertThat(reply.getStatus()).isEqualTo("ok");
     assertThat(reply.getReply()).isEqualTo("장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!");
     assertThat(reply.getLinks()).extracting("url").containsExactly("/quiz");
+  }
+
+  @Test
+  void quizGuideAsksToLoginFirst() {
+    ChatReply reply = new AdoptionQuizService().start(null);
+    assertThat(reply.getReply()).isEqualTo(ChatbotMessages.QUIZ_GUIDE_BEFORE_LOGIN).contains("먼저 로그인");
+    assertThat(reply.getLinks()).extracting("url").containsExactly("/account");
   }
 
   private static Product product(String id, String category, String name) {
