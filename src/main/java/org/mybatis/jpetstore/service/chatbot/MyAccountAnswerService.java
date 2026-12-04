@@ -134,8 +134,9 @@ public class MyAccountAnswerService {
 
     // 주소, 카드 정보는 넣지 않은 주문 요약만 Claude 에 넘긴다
     String reference = "아래는 질문한 로그인 사용자 본인의 주문 내역이다.\n" + summary;
-    String reply = answerWriter == null ? summary.toString() : answerWriter.write(question, reference)
-        .filter(text -> !ClaudeAnswerWriter.isOffTopic(text)).orElse(summary.toString());
+    String reply = answerWriter == null ? summary.toString()
+        : answerWriter.write(ClaudeAnswerWriter.Task.ORDER_HISTORY, question, reference)
+            .filter(text -> !ClaudeAnswerWriter.isOffTopic(text)).orElse(summary.toString());
     return new ChatReply("ok", reply, null, null, links);
   }
 

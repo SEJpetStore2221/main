@@ -77,8 +77,8 @@ public class ChatbotService {
     // 답변 문장은 Claude 가 찾은 상품 정보만 근거로 쓴다. 쓸 수 없으면 정해진 문구
     String template = !named.isEmpty() ? ChatbotMessages.NAMED_PRODUCTS : !byCategory.isEmpty()
         ? ChatbotMessages.categoryProducts(categoryLabels(categories)) : ChatbotMessages.PRODUCTS_FOUND;
-    String reply = answerWriter == null ? template
-        : answerWriter.write(question, productReference(idsOf(matches))).orElse(template);
+    String reply = answerWriter == null ? template : answerWriter
+        .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches))).orElse(template);
     // 동물과 관계없는 질문이면 상품 대신 동물 질문을 하도록 안내한다
     if (ClaudeAnswerWriter.isOffTopic(reply)) {
       return withExampleQuestions(ChatbotMessages.OFF_TOPIC);

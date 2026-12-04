@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.service.chatbot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -67,14 +68,15 @@ class MyAccountAnswerServiceTest {
   void ordersOfSignedInUserOnlyWithoutAddressOrCard() {
     when(orderService.getOrdersByUsername("j2ee")).thenReturn(List.of(order(1001), order(1002)));
     when(quizService.getPurchasedAnimalList("j2ee")).thenReturn(List.of(animal(1002, "Poodle", 1, 3, 2)));
-    when(answerWriter.write(eq("내 주문 내역 알려줘"), anyString())).thenReturn(Optional.of("최근에 푸들 1마리를 주문하셨어요."));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.ORDER_HISTORY), eq("내 주문 내역 알려줘"), anyString()))
+        .thenReturn(Optional.of("최근에 푸들 1마리를 주문하셨어요."));
 
     ChatReply reply = service.answer("내 주문 내역 알려줘", account());
 
     assertThat(reply.getReply()).isEqualTo("최근에 푸들 1마리를 주문하셨어요.");
     assertThat(reply.getLinks()).extracting("url").containsExactly("/order/list", "/order/view?orderId=1002");
     // Claude 에는 주문 요약만: 최신순, 동물/퀴즈 포함, 주소·카드 정보 없음
-    verify(answerWriter).write(eq("내 주문 내역 알려줘"),
+    verify(answerWriter).write(eq(ClaudeAnswerWriter.Task.ORDER_HISTORY), eq("내 주문 내역 알려줘"),
         argThat(reference -> reference.indexOf("주문번호 1002") < reference.indexOf("주문번호 1001")
             && reference.contains("Poodle 1마리") && reference.contains("퀴즈 3문제 중 2문제") && !reference.contains("Seoul")
             && !reference.contains("9999")));
@@ -83,7 +85,7 @@ class MyAccountAnswerServiceTest {
   @Test
   void templateWhenClaudeUnavailable() {
     when(orderService.getOrdersByUsername("j2ee")).thenReturn(List.of(order(1001)));
-    when(answerWriter.write(anyString(), anyString())).thenReturn(Optional.empty());
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
     assertThat(service.answer("제가 산 거 뭐예요?", account()).getReply()).contains("주문번호 1001", "$18.50", "주문 접수");
   }
 
@@ -92,7 +94,7 @@ class MyAccountAnswerServiceTest {
     ChatReply reply = service.answer("내 정보 알려줘", account());
     assertThat(reply.getReply()).contains("j2ee", "ABC XYX", "yourname@yourdomain.com", "Seoul");
     assertThat(reply.getLinks()).extracting("url").containsExactly("/account/edit");
-    verify(answerWriter, never()).write(anyString(), anyString());
+    verify(answerWriter, never()).write(any(), anyString(), anyString());
   }
 
   @Test

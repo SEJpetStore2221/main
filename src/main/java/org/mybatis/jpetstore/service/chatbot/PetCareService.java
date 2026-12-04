@@ -127,10 +127,8 @@ public class PetCareService {
     }
     // 답변 문장은 Claude 가 위 정보만 근거로 질문에 맞게 쓴다. 쓸 수 없으면 정리한 정보를 그대로 보여준다
     String answer = answerWriter == null ? reply.toString()
-        : answerWriter.write(question,
-            (asksWhy(question) ? "질문은 이 동물이 왜 (질문에 나온 상황에서) 키우기 좋은지 묻는다. 아래 특징과 키우는 법에서 근거를 골라 이유를 설명한다.\n" : "")
-                + reference)
-            .orElse(reply.toString());
+        : answerWriter.write(asksWhy(question) ? ClaudeAnswerWriter.Task.CARE_REASON : ClaudeAnswerWriter.Task.CARE,
+            question, reference.toString()).orElse(reply.toString());
     if (ClaudeAnswerWriter.isOffTopic(answer)) {
       // 동물 이름이 나온 질문이라 보통 일어나지 않지만, Claude 가 관계없다고 보면 정리한 정보를 그대로 보여준다
       answer = reply.toString();

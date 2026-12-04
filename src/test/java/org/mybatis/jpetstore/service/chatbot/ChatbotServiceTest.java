@@ -123,7 +123,8 @@ class ChatbotServiceTest {
         ChatbotService.toDocument(product("K9-PO-02", "DOGS", "Poodle", "dog")))));
     when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
     when(mapper.findNearestProducts(anyString(), anyInt())).thenReturn(List.of(match("K9-PO-02", 0.35)));
-    when(answerWriter.write(eq("오늘 날씨 어때?"), anyString())).thenReturn(java.util.Optional.of("OFF_TOPIC"));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("오늘 날씨 어때?"), anyString()))
+        .thenReturn(java.util.Optional.of("OFF_TOPIC"));
 
     ChatReply reply = service.answer("오늘 날씨 어때?");
 
@@ -174,8 +175,9 @@ class ChatbotServiceTest {
   @Test
   void claudeWritesProductAnswerFromFoundProducts() {
     when(mapper.getAllProducts()).thenReturn(List.of(product("K9-PO-02", "DOGS", "Poodle", "Cute dog from France")));
-    when(answerWriter.write(eq("푸들 어때?"), org.mockito.ArgumentMatchers.contains("Cute dog from France")))
-        .thenReturn(java.util.Optional.of("푸들은 영리하고 털이 잘 안 빠져요."));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("푸들 어때?"),
+        org.mockito.ArgumentMatchers.contains("Cute dog from France")))
+            .thenReturn(java.util.Optional.of("푸들은 영리하고 털이 잘 안 빠져요."));
 
     ChatReply reply = service.answer("푸들 어때?");
 

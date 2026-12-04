@@ -17,7 +17,10 @@ package org.mybatis.jpetstore.service.chatbot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.anthropic.models.messages.OutputConfig;
+
 import org.junit.jupiter.api.Test;
+import org.mybatis.jpetstore.service.chatbot.ClaudeAnswerWriter.Task;
 
 class ClaudeAnswerWriterTest {
 
@@ -25,18 +28,32 @@ class ClaudeAnswerWriterTest {
   void withoutKeyFallsBackWithoutCallingApi() {
     ClaudeAnswerWriter writer = new ClaudeAnswerWriter("", ClaudeAnswerWriter.DEFAULT_MODEL);
     assertThat(writer.isAvailable()).isFalse();
-    assertThat(writer.write("푸들 어때?", "Poodle")).isEmpty();
+    assertThat(writer.write(Task.PRODUCT, "푸들 어때?", "Poodle")).isEmpty();
   }
 
   @Test
-  void dropsPreambleThatRestatesTheQuestion() {
-    assertThat(ClaudeAnswerWriter
-        .withoutPreamble("\"동물 퀴즈 결과\"라는 질문에 대해 주문 내역에 있는 퀴즈 기록을 근거로 답하겠습니다.\n\n• 주문번호 1006: 3문제 중 1문제"))
-            .isEqualTo("• 주문번호 1006: 3문제 중 1문제");
-    assertThat(ClaudeAnswerWriter.withoutPreamble("'산 동물 퀴즈' 결과는 주문 내역을 기준으로 알려드릴게요. 1005는 3문제 모두 정답이에요."))
-        .isEqualTo("1005는 3문제 모두 정답이에요.");
-    // 평범한 답은 그대로
-    assertThat(ClaudeAnswerWriter.withoutPreamble("핀치는 작고 활발해서 좋아요.")).isEqualTo("핀치는 작고 활발해서 좋아요.");
+  void keepsTaskInstructionsOutOfTheReference() {
+    String message = ClaudeAnswerWriter.userMessage(Task.CARE_REASON, "왜 핀치가 좋아?", "[핀치]\n특징: 작고 활발하다");
+
+    String task = message.substring(message.indexOf("<task>"), message.indexOf("</task>"));
+    String reference = message.substring(message.indexOf("<reference>"), message.indexOf("</reference>"));
+    assertThat(task).contains("왜 (질문에 나온 상황에서) 키우기 좋은지");
+    assertThat(reference).doesNotContain("키우기 좋은지").contains("작고 활발하다");
+    assertThat(message.indexOf("<task>")).isLessThan(message.indexOf("<question>"));
+  }
+
+  @Test
+  void productRulesLiveInTheProductTaskNotTheCommonPrompt() {
+    assertThat(ClaudeAnswerWriter.SYSTEM_PROMPT).doesNotContain("물에 사는 동물").doesNotContain("추천 질문이면");
+    assertThat(Task.PRODUCT.instructions()).contains("물에 사는 동물").contains("추천 질문이면");
+    assertThat(Task.ORDER_HISTORY.instructions()).doesNotContain("추천");
+  }
+
+  @Test
+  void effortDefaultsToMediumAndCanBeLowered() {
+    assertThat(ClaudeAnswerWriter.effortOf(null)).isEqualTo(OutputConfig.Effort.MEDIUM);
+    assertThat(ClaudeAnswerWriter.effortOf("unknown")).isEqualTo(OutputConfig.Effort.MEDIUM);
+    assertThat(ClaudeAnswerWriter.effortOf(" LOW ")).isEqualTo(OutputConfig.Effort.LOW);
   }
 
   @Test
