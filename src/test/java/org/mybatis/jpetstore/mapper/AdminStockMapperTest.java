@@ -61,6 +61,18 @@ class AdminStockMapperTest {
         .orElseThrow().getUnitsSold()).isEqualTo(8);
   }
 
+  @Test
+  void demoStockScriptLeavesTwoItemsLow() {
+    // 13-admin-assistant-demo-stock.sql: EST-4 to 3 and EST-26 to 5 (no other test uses these two items).
+    // Its stock-history rows are not checked: other integration tests clear that table.
+    List<StockStatus> stock = mapper.getStockWithSales(30);
+
+    assertThat(stock.stream().filter(s -> s.getItemId().equals("EST-4")).findFirst().orElseThrow().getQuantity())
+        .isEqualTo(3);
+    assertThat(stock.stream().filter(s -> s.getItemId().equals("EST-26")).findFirst().orElseThrow().getQuantity())
+        .isEqualTo(5);
+  }
+
   private void insertOrder(int orderId, String orderDate) {
     jdbcTemplate.update("INSERT INTO orders (orderid, userid, orderdate, shipaddr1, shipcity, shipstate, shipzip,"
         + " shipcountry, billaddr1, billcity, billstate, billzip, billcountry, courier, totalprice, billtofirstname,"
