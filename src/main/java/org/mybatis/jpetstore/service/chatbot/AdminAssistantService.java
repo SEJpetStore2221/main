@@ -123,6 +123,14 @@ public class AdminAssistantService implements DisposableBean {
     return new AdminAssistantReply(templateAnswer(question), false);
   }
 
+  /**
+   * Claude 에 보낼 질문. 질문 안에 "&lt;/question&gt;" 같은 태그를 흉내 내 지시를 끼워 넣지 못하게 꺾쇠를 전각 문자로 바꾼다. 재고 질문에는 꺾쇠가 쓰이지 않아 답에는 영향이 없다.
+   */
+  static String userMessage(String question) {
+    String safe = question.strip().replace("<", "＜").replace(">", "＞");
+    return "<question>\n" + safe + "\n</question>";
+  }
+
   /** Claude 가 도구를 불러 가며 쓴 답. 키가 없거나 실패하면 empty. */
   Optional<String> askClaude(String question) {
     if (client == null) {
@@ -132,7 +140,7 @@ public class AdminAssistantService implements DisposableBean {
         .system(SYSTEM_PROMPT)
         // 조회해서 정리하는 짧은 답이라 생각을 적게 하게 해 빠르게 답한다
         .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
-        .addUserMessage("<question>\n" + question.strip() + "\n</question>");
+        .addUserMessage(userMessage(question));
     TOOLS.forEach(request::addTool);
     try {
       for (int round = 0; round < MAX_ROUNDS; round++) {

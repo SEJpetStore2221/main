@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -61,6 +62,8 @@ class QuizControllerTest {
   @BeforeEach
   void setUp() {
     session = new MockHttpSession();
+    // the quiz is for signed-in buyers (checkout needs one anyway)
+    signOn("j2ee");
   }
 
   @Test
@@ -316,18 +319,31 @@ class QuizControllerTest {
   }
 
   @Test
-  void signingInAfterStartingQuizPicksQuestionsForThatUser() {
+  void visitorIsSentToSignInBeforeTheQuizAndBroughtBackAfter() {
+    session.removeAttribute("accountBean");
+    session.setAttribute("cart", cartWith("FI-FW-02"));
+
+    String view = quizController.viewQuiz(session, new ExtendedModelMap());
+
+    // no quiz is made for a visitor, so it is not answered twice (before and after signing in)
+    assertThat(view).isEqualTo("redirect:/account");
+    assertThat(session.getAttribute(AccountController.AFTER_SIGNON)).isEqualTo("/quiz");
+    assertThat(quizSession()).isNull();
+    verifyNoInteractions(quizService);
+  }
+
+  @Test
+  void switchingUsersPicksQuestionsForTheNewUser() {
     session.setAttribute("cart", cartWith("FI-FW-02"));
     when(quizService.createQuiz(anyCollection(), any())).thenReturn(quizList("FI-FW-02", 3));
     quizController.viewQuiz(session, new ExtendedModelMap());
-    assertThat(quizSession().getUsername()).isNull();
 
-    signOn("j2ee");
+    signOn("ACID");
     quizController.viewQuiz(session, new ExtendedModelMap());
 
-    verify(quizService).createQuiz(List.of("FI-FW-02"), null);
     verify(quizService).createQuiz(List.of("FI-FW-02"), "j2ee");
-    assertThat(quizSession().getUsername()).isEqualTo("j2ee");
+    verify(quizService).createQuiz(List.of("FI-FW-02"), "ACID");
+    assertThat(quizSession().getUsername()).isEqualTo("ACID");
   }
 
   private QuizSession quizSession() {
@@ -389,6 +405,7 @@ class QuizControllerTest {
 
   @Test
   void quizResultWithoutSignOnRedirectsToAccount() {
+    session.removeAttribute("accountBean");
     Model model = new ExtendedModelMap();
 
     assertThat(quizController.viewQuizResult(1000, "FI-FW-02", session, model)).isEqualTo("redirect:/account");

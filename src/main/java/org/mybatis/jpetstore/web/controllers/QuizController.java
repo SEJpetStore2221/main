@@ -79,6 +79,12 @@ public class QuizController {
     if (cart == null || cart.getNumberOfItems() == 0) {
       return "redirect:/cart";
     }
+    // checkout needs a signed-in user, and questions are picked from that user's history: sign in first, then come
+    // back here, so the quiz is not answered twice
+    if (getSignedInUsername(session) == null) {
+      session.setAttribute(AccountController.AFTER_SIGNON, AccountController.AFTER_SIGNON_QUIZ);
+      return "redirect:/account";
+    }
     QuizSession quizSession = getCurrentQuizSession(session, cart);
     if (quizSession == null) {
       List<String> productIds = getProductIds(cart);
