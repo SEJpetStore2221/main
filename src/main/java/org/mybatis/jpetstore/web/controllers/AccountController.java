@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Account;
@@ -91,7 +92,7 @@ public class AccountController {
    */
   @PostMapping("/signon")
   public String signon(@RequestParam("username") String username, @RequestParam("password") String password,
-      HttpSession session, Model model) {
+      HttpSession session, Model model, HttpServletRequest request) {
     Account account = accountService.getAccount(username, password);
     if (account == null) {
       model.addAttribute("message", "Invalid username or password.  Signon failed.");
@@ -99,6 +100,7 @@ public class AccountController {
     }
     account.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(account.getFavouriteCategoryId());
+    request.changeSessionId();
     session.setAttribute("accountBean", new AccountSession(account, myList, true));
     return "redirect:/catalog";
   }
