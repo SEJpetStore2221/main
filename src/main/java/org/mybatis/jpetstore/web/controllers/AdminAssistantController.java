@@ -17,6 +17,7 @@ package org.mybatis.jpetstore.web.controllers;
 
 import java.util.Map;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.service.chatbot.AdminAssistantService;
@@ -56,11 +57,11 @@ public class AdminAssistantController {
 
   @PostMapping("/chat")
   public ResponseEntity<AdminAssistantReply> chat(@RequestHeader(value = HEADER, required = false) String header,
-      @RequestBody Map<String, String> request, HttpSession session) {
+      @RequestBody Map<String, String> request, HttpSession session, HttpServletRequest httpRequest) {
     if (!"1".equals(header)) {
       return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new AdminAssistantReply("잘못된 요청입니다.", false));
     }
-    if (!inputGuard.allowRequest(session)) {
+    if (!inputGuard.allowRequest(session, httpRequest.getRemoteAddr())) {
       return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
           .body(new AdminAssistantReply(ChatInputGuard.TOO_MANY_REPLY, false));
     }

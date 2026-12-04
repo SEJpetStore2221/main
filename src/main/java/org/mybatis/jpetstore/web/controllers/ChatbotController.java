@@ -20,6 +20,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Account;
@@ -96,16 +97,17 @@ public class ChatbotController {
 
   /** productId: 사용자가 보고 있는 상품 페이지 (없으면 null). 후기 질문의 대상이 된다. */
   @PostMapping("/chat")
-  public ResponseEntity<ChatReply> chat(@RequestBody Map<String, String> request, HttpSession session) {
+  public ResponseEntity<ChatReply> chat(@RequestBody Map<String, String> request, HttpSession session,
+      HttpServletRequest httpRequest) {
     String message = request.get("message");
-    ResponseEntity<ChatReply> rejected = screen(message, session);
+    ResponseEntity<ChatReply> rejected = screen(message, session, httpRequest);
     if (rejected != null) {
       return rejected;
     }
     String productId = request.get("productId");
     switch (intentClassifier.classify(message)) {
       case QUIZ:
-        return ResponseEntity.ok(adoptionQuizService.start());
+        return ResponseEntity.ok(adoptionQuizService.start(signedInAccount(session)));
       case REVIEW:
         return ResponseEntity.ok(reviewQuestionService.ask(productId, message));
       case PRICE_STOCK:
@@ -135,8 +137,8 @@ public class ChatbotController {
   }
 
   /** 막아야 하는 질문이면 거절 응답, 아니면 null. 막힌 질문은 로그에 앞부분만 남긴다. */
-  private ResponseEntity<ChatReply> screen(String message, HttpSession session) {
-    if (!inputGuard.allowRequest(session)) {
+  private ResponseEntity<ChatReply> screen(String message, HttpSession session, HttpServletRequest httpRequest) {
+    if (!inputGuard.allowRequest(session, httpRequest.getRemoteAddr())) {
       return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(ChatReply.blocked(ChatInputGuard.TOO_MANY_REPLY));
     }
     String reason = inputGuard.check(message);
@@ -151,18 +153,19 @@ public class ChatbotController {
   }
 
   @GetMapping("/quiz")
-  public ChatReply startQuiz() {
-    return adoptionQuizService.start();
+  public ChatReply startQuiz(HttpSession session) {
+    return adoptionQuizService.start(signedInAccount(session));
   }
 
   @PostMapping("/quiz")
-  public ChatReply submitQuiz(@RequestBody Map<String, Object> answers) {
-    return adoptionQuizService.submit(answers);
+  public ChatReply submitQuiz(@RequestBody Map<String, Object> answers, HttpSession session) {
+    return adoptionQuizService.submit(answers, signedInAccount(session));
   }
 
   @PostMapping("/review")
-  public ResponseEntity<ChatReply> askReview(@RequestBody Map<String, String> request, HttpSession session) {
-    ResponseEntity<ChatReply> rejected = screen(request.get("message"), session);
+  public ResponseEntity<ChatReply> askReview(@RequestBody Map<String, String> request, HttpSession session,
+      HttpServletRequest httpRequest) {
+    ResponseEntity<ChatReply> rejected = screen(request.get("message"), session, httpRequest);
     if (rejected != null) {
       return rejected;
     }
