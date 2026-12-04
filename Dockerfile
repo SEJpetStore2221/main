@@ -19,7 +19,8 @@
 FROM eclipse-temurin:17-jdk AS build
 WORKDIR /usr/src/myapp
 COPY . .
-RUN ./mvnw -B package -DskipTests -Dlicense.skip=true
+# 캐시 마운트: 받은 라이브러리를 다음 빌드에서 재사용한다(첫 빌드는 오래 걸림)
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B package -DskipTests -Dlicense.skip=true
 
 # 2단계: Tomcat 9 (javax.servlet 4.0) 에 배포. http://localhost:8080/jpetstore
 FROM tomcat:9.0-jdk17-temurin

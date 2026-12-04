@@ -175,7 +175,8 @@ final class PetCareGuide {
     for (String productId : productIds) {
       Entry entry = GUIDES.get(productId);
       if (entry != null && actions.size() < 3) {
-        actions.add(new ChatAction(entry.name + " 키우는 법·특징 보기", entry.name + " 키우는 법과 특징 알려줘"));
+        actions.add(new ChatAction(ChatbotMessages.infoButtonLabel(entry.name),
+            ChatbotMessages.infoButtonQuestion(entry.name)));
       }
     }
     return actions;

@@ -16,7 +16,9 @@
 package org.mybatis.jpetstore.service.chatbot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -72,18 +74,28 @@ class PetCareServiceTest {
 
   @Test
   void claudeWritesAnswerFromGuideOnly() {
-    when(answerWriter.write(eq("푸들 산책은 하루 몇 번?"), contains("애디슨병"))).thenReturn(Optional.of("푸들은 매일 산책과 놀이가 필요해요."));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.CARE), eq("푸들 산책은 하루 몇 번?"), contains("애디슨병")))
+        .thenReturn(Optional.of("푸들은 매일 산책과 놀이가 필요해요."));
 
     ChatReply reply = service.answer("푸들 산책은 하루 몇 번?", null);
 
-    assertThat(reply.getReply()).startsWith("푸들은 매일 산책과 놀이가 필요해요.").endsWith(PetCareService.DISCLAIMER);
+    assertThat(reply.getReply()).startsWith("푸들은 매일 산책과 놀이가 필요해요.").endsWith(ChatbotMessages.CARE_DISCLAIMER);
     assertThat(reply.getLinks()).isNotEmpty();
   }
 
   @Test
   void templateWhenClaudeUnavailable() {
-    when(answerWriter.write(anyString(), anyString())).thenReturn(Optional.empty());
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
     assertThat(service.answer("푸들 성격", null).getReply()).contains("[푸들]", "특징:");
+  }
+
+  @Test
+  void whyQuestionGivesTraitsAndCareAsReasons() {
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.CARE_REASON), eq("왜 이구아나가 초보자에게 좋아?"),
+        argThat(reference -> !reference.contains("키우기 좋은지")))).thenReturn(Optional.of("이구아나는 초식성이라 먹이 준비가 단순해서 좋아요."));
+    assertThat(service.answer("왜 이구아나가 초보자에게 좋아?", null).getReply()).startsWith("이구아나는 초식성이라");
+    assertThat(PetCareService.topicsOf("왜 이구아나가 좋아?")).containsExactly(PetCareService.Topic.TRAITS,
+        PetCareService.Topic.CARE);
   }
 
   @Test

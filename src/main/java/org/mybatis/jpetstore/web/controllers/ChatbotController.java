@@ -28,9 +28,11 @@ import org.mybatis.jpetstore.domain.CartItem;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.chatbot.AdoptionQuizService;
+import org.mybatis.jpetstore.service.chatbot.CartAnswerService;
 import org.mybatis.jpetstore.service.chatbot.ChatInputGuard;
 import org.mybatis.jpetstore.service.chatbot.ChatIntentClassifier;
 import org.mybatis.jpetstore.service.chatbot.ChatReply;
+import org.mybatis.jpetstore.service.chatbot.ChatbotMessages;
 import org.mybatis.jpetstore.service.chatbot.ChatbotRateLimitedException;
 import org.mybatis.jpetstore.service.chatbot.ChatbotService;
 import org.mybatis.jpetstore.service.chatbot.ChatbotUnavailableException;
@@ -75,10 +77,12 @@ public class ChatbotController {
   private final PetCareService petCareService;
   private final ChatInputGuard inputGuard;
   private final MyAccountAnswerService myAccountAnswerService;
+  private final CartAnswerService cartAnswerService;
 
   public ChatbotController(ChatbotService chatbotService, AdoptionQuizService adoptionQuizService,
       ReviewQuestionService reviewQuestionService, ChatIntentClassifier intentClassifier, CatalogService catalogService,
-      PetCareService petCareService, ChatInputGuard inputGuard, MyAccountAnswerService myAccountAnswerService) {
+      PetCareService petCareService, ChatInputGuard inputGuard, MyAccountAnswerService myAccountAnswerService,
+      CartAnswerService cartAnswerService) {
     this.chatbotService = chatbotService;
     this.adoptionQuizService = adoptionQuizService;
     this.reviewQuestionService = reviewQuestionService;
@@ -87,6 +91,7 @@ public class ChatbotController {
     this.petCareService = petCareService;
     this.inputGuard = inputGuard;
     this.myAccountAnswerService = myAccountAnswerService;
+    this.cartAnswerService = cartAnswerService;
   }
 
   /** productId: 사용자가 보고 있는 상품 페이지 (없으면 null). 후기 질문의 대상이 된다. */
@@ -105,6 +110,9 @@ public class ChatbotController {
         return ResponseEntity.ok(reviewQuestionService.ask(productId, message));
       case PRICE_STOCK:
         return ResponseEntity.ok(chatbotService.answerPriceAndStock(message, productId));
+      case CART:
+        return ResponseEntity
+            .ok(cartAnswerService.answer((Cart) session.getAttribute("cart"), signedInAccount(session)));
       case MY_ACCOUNT:
         // 대상은 세션에 로그인된 본인뿐이다 (요청 값으로 다른 사용자를 지정할 수 없다)
         return ResponseEntity.ok(myAccountAnswerService.answer(message, signedInAccount(session)));
@@ -169,7 +177,7 @@ public class ChatbotController {
     String itemId = request.get("itemId");
     Item item = itemId == null || itemId.isBlank() ? null : catalogService.getItem(itemId.trim());
     if (item == null || item.getProduct() == null || !item.getProduct().isActive()) {
-      return cartResponse(HttpStatus.BAD_REQUEST, "담을 상품을 찾지 못했어요.", null);
+      return cartResponse(HttpStatus.BAD_REQUEST, ChatbotMessages.CART_ITEM_NOT_FOUND, null);
     }
     String label = item.getProduct().getName()
         + (item.getAttribute1() == null ? "" : " (" + item.getAttribute1() + ")");
@@ -182,18 +190,17 @@ public class ChatbotController {
     }
     int inCart = cartQuantity(cart, item.getItemId());
     if (stock <= 0) {
-      return cartResponse(HttpStatus.CONFLICT, label + "은(는) 지금 품절이라 담을 수 없어요.", cart);
+      return cartResponse(HttpStatus.CONFLICT, ChatbotMessages.cartSoldOut(label), cart);
     }
     if (inCart >= stock) {
-      return cartResponse(HttpStatus.CONFLICT, label + "은(는) 남은 수량(" + stock + ")만큼 이미 장바구니에 담겨 있어요.", cart);
+      return cartResponse(HttpStatus.CONFLICT, ChatbotMessages.cartStockLimit(label, stock), cart);
     }
     if (inCart > 0) {
       cart.incrementQuantityByItemId(item.getItemId());
     } else {
       cart.addItem(item, true);
     }
-    return cartResponse(HttpStatus.OK,
-        label + "을(를) 장바구니에 담았어요. (이 품목 " + (inCart + 1) + "개, 장바구니 전체 " + totalQuantity(cart) + "개)", cart);
+    return cartResponse(HttpStatus.OK, ChatbotMessages.cartAdded(label, inCart + 1, totalQuantity(cart)), cart);
   }
 
   private static int cartQuantity(Cart cart, String itemId) {
@@ -234,7 +241,7 @@ public class ChatbotController {
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public Map<String, String> handleUnavailable(ChatbotUnavailableException e) {
     log.warn("Chatbot unavailable: {}", e.getMessage());
-    return Collections.singletonMap("reply", "지금은 AI 챗봇을 사용할 수 없어요. (" + e.getMessage() + ")");
+    return Collections.singletonMap("reply", ChatbotMessages.AI_UNAVAILABLE + " (" + e.getMessage() + ")");
   }
 
 }

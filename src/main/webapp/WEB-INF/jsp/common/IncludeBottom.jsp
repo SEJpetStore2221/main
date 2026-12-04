@@ -38,7 +38,8 @@
 <%-- ?v= : deploy-time version so browsers don't keep a stale cached copy (see AssetVersionListener) --%>
 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/chatbot.css?v=${applicationScope.assetVersion}" type="text/css" />
 <script id="jps-chatbot-script" src="${pageContext.request.contextPath}/js/chatbot.js?v=${applicationScope.assetVersion}" charset="UTF-8"
-        data-context-path="${pageContext.request.contextPath}"></script>
+        data-context-path="${pageContext.request.contextPath}"
+        data-user="<c:if test='${sessionScope.accountBean != null && sessionScope.accountBean.authenticated}'><c:out value='${sessionScope.accountBean.account.username}'/></c:if>"></script>
 
 </body>
 </html>

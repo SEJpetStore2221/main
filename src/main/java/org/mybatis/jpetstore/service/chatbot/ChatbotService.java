@@ -55,47 +55,145 @@ public class ChatbotService {
     this.answerWriter = answerWriter;
   }
 
+  /** "사고 싶어", "입양하고 싶어"처럼 살 마음이 있는 질문 → 정보 버튼 대신 가격·재고 버튼을 보여준다. */
+  static final List<String> BUY_WORDS = List.of("사고싶", "살래", "사려고", "사려면", "사면", "살까", "구매", "입양", "분양", "데려오", "데려올");
+
   public ChatReply answer(String question) {
     if (question == null || question.isBlank()) {
-      return new ChatReply("ok", "궁금한 점을 입력해 주세요. 예) 아이와 키우기 좋은 순한 반려동물 추천해줘", null);
+      return new ChatReply("ok", ChatbotMessages.EMPTY_QUESTION, null);
     }
-    // "푸들 알려줘"처럼 동물 이름이 있으면 API 호출 없이 그 상품을 쓴다
+    // 1) "푸들 알려줘"처럼 동물 이름이 있으면 그 상품 (API 호출 없음)
     List<ProductMatch> named = findNamedProducts(question);
-    List<ProductMatch> matches = named.isEmpty() ? findRelatedProducts(question) : named;
+    // 2) "새 사고 싶어"처럼 동물 종류만 있으면 그 종류의 상품 (한 글자 "새"는 임베딩 검색이 못 찾는다)
+    List<String> categories = named.isEmpty() ? KoreanProductNames.findMentionedCategories(question) : List.of();
+    List<ProductMatch> byCategory = categories.isEmpty() ? List.of() : findCategoryProducts(question, categories);
+    // 3) 그 밖에는 임베딩 검색
+    List<ProductMatch> matches = !named.isEmpty() ? named
+        : !byCategory.isEmpty() ? byCategory : findRelatedProducts(question);
     if (matches.isEmpty()) {
       // 관련 동물이 없는 질문 (대부분 동물과 관계없는 질문) → 동물 질문을 하도록 안내
-      return withExampleQuestions(OFF_TOPIC_REPLY);
+      return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
     }
-    List<String> productIds = new ArrayList<>();
-    for (ProductMatch match : matches) {
-      productIds.add(match.getProductId());
-    }
-    List<ChatAction> actions = PetCareGuide.infoActions(productIds);
-    // 답변 문장은 Claude 가 검색된 상품 정보만 근거로 쓴다. 쓸 수 없으면 정해진 문구
-    String template = named.isEmpty() ? "질문과 관련 있는 상품을 찾았어요." : "말씀하신 동물의 상품이에요.";
-    String reply = answerWriter == null ? template
-        : answerWriter.write(question, productReference(productIds)).orElse(template);
+    // 답변 문장은 Claude 가 찾은 상품 정보만 근거로 쓴다. 쓸 수 없으면 정해진 문구
+    String template = !named.isEmpty() ? ChatbotMessages.NAMED_PRODUCTS : !byCategory.isEmpty()
+        ? ChatbotMessages.categoryProducts(categoryLabels(categories)) : ChatbotMessages.PRODUCTS_FOUND;
+    String reply = answerWriter == null ? template : answerWriter
+        .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches))).orElse(template);
     // 동물과 관계없는 질문이면 상품 대신 동물 질문을 하도록 안내한다
     if (ClaudeAnswerWriter.isOffTopic(reply)) {
-      return withExampleQuestions(OFF_TOPIC_REPLY);
+      return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
     }
+    // 검색에 함께 걸렸지만 답변에서 소개하지 않은 상품은 링크/버튼에서 뺀다 (예: "물에 사는 동물"에 섞인 푸들)
+    if (named.isEmpty() && !reply.equals(template)) {
+      List<ProductMatch> mentioned = mentionedIn(reply, matches);
+      if (!mentioned.isEmpty()) {
+        matches = mentioned;
+      }
+    }
+    boolean wantsToBuy = containsAny(question, BUY_WORDS);
+    List<ChatAction> actions = wantsToBuy ? priceActions(matches) : PetCareGuide.infoActions(idsOf(matches));
     if (!actions.isEmpty()) {
-      reply += "\n키우는 법이나 특징도 알려드릴까요? 아래 버튼을 눌러 주세요.";
+      reply += "\n" + (wantsToBuy ? ChatbotMessages.ASK_PRICE : ChatbotMessages.ASK_INFO);
     }
     return new ChatReply("ok", reply, matches).withActions(actions);
   }
 
-  static final String OFF_TOPIC_REPLY = "저는 반려동물 상담 챗봇이라 동물과 관련된 질문에만 답할 수 있어요.\n"
-      + "키우고 싶은 동물이나 궁금한 반려동물에 대해 물어봐 주세요. 예를 들면 이런 질문이 있어요.";
+  /** 상품마다 [OO 가격·재고 보기] 버튼 (최대 3개). 누르면 가격/남은 수량과 [장바구니 담기] 버튼이 나온다. */
+  private static List<ChatAction> priceActions(List<ProductMatch> matches) {
+    List<ChatAction> actions = new ArrayList<>();
+    for (ProductMatch match : matches) {
+      if (actions.size() == 3) {
+        break;
+      }
+      PetCareGuide.Entry entry = PetCareGuide.of(match.getProductId());
+      List<String> koreanNames = KoreanProductNames.namesListOf(match.getProductId());
+      String name = entry != null ? entry.name : !koreanNames.isEmpty() ? koreanNames.get(0) : match.getName();
+      actions.add(new ChatAction(ChatbotMessages.priceButtonLabel(name), ChatbotMessages.priceButtonQuestion(name)));
+    }
+    return actions;
+  }
 
-  /** 아래 버튼을 누르면 바로 물어볼 수 있는 동물 관련 예시 질문. */
-  static final List<String> EXAMPLE_QUESTIONS = List.of("아파트에서 키우기 좋은 반려동물 추천해줘", "푸들 키우는 법과 특징 알려줘",
-      "페르시안 잘 걸리는 병 알려줘");
+  /** 질문에 나온 동물 종류의 상품. 많으면(강아지 6종) 임베딩 검색으로 그중 질문에 가까운 것만, 검색이 안 되면 앞에서부터 {@link #TOP_K}개. */
+  private List<ProductMatch> findCategoryProducts(String question, List<String> categories) {
+    List<ProductMatch> inCategory = new ArrayList<>();
+    for (Product product : productEmbeddingMapper.getAllProducts()) {
+      if (categories.contains(product.getCategoryId())) {
+        ProductMatch match = new ProductMatch();
+        match.setProductId(product.getProductId());
+        match.setCategoryId(product.getCategoryId());
+        match.setName(product.getName());
+        match.setSimilarity(1.0);
+        inCategory.add(match);
+      }
+    }
+    if (inCategory.size() <= TOP_K) {
+      return inCategory;
+    }
+    try {
+      List<ProductMatch> ranked = new ArrayList<>();
+      for (ProductMatch match : findRelatedProducts(question)) {
+        if (categories.contains(match.getCategoryId())) {
+          ranked.add(match);
+        }
+      }
+      if (!ranked.isEmpty()) {
+        return ranked;
+      }
+    } catch (ChatbotUnavailableException e) {
+      // 검색을 못 써도 종류별 상품은 보여줄 수 있다
+    }
+    return inCategory.subList(0, TOP_K);
+  }
+
+  private static String categoryLabels(List<String> categories) {
+    List<String> labels = new ArrayList<>();
+    for (String category : categories) {
+      labels.add(KoreanProductNames.CATEGORY_LABELS.getOrDefault(category, category));
+    }
+    return String.join("·", labels);
+  }
+
+  private static List<String> idsOf(List<ProductMatch> matches) {
+    List<String> ids = new ArrayList<>();
+    for (ProductMatch match : matches) {
+      ids.add(match.getProductId());
+    }
+    return ids;
+  }
+
+  private static boolean containsAny(String question, List<String> words) {
+    String normalized = question.replaceAll("\\s+", "");
+    for (String word : words) {
+      if (normalized.contains(word)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 답변 문장에 이름(영어/한국어, 공백 무시)이 나온 상품만. */
+  static List<ProductMatch> mentionedIn(String reply, List<ProductMatch> matches) {
+    String text = reply.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+    List<ProductMatch> mentioned = new ArrayList<>();
+    for (ProductMatch match : matches) {
+      List<String> names = new ArrayList<>(KoreanProductNames.namesListOf(match.getProductId()));
+      if (match.getName() != null) {
+        names.add(match.getName());
+      }
+      for (String name : names) {
+        if (text.contains(name.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", ""))) {
+          mentioned.add(match);
+          break;
+        }
+      }
+    }
+    return mentioned;
+  }
 
   /** 안내 문구 + 예시 질문 버튼 (상품 없음). */
   static ChatReply withExampleQuestions(String reply) {
     List<ChatAction> actions = new ArrayList<>();
-    for (String example : EXAMPLE_QUESTIONS) {
+    for (String example : ChatbotMessages.EXAMPLE_QUESTIONS) {
       actions.add(new ChatAction(example, example));
     }
     return new ChatReply("ok", reply, null).withActions(actions);
@@ -189,14 +287,14 @@ public class ChatbotService {
       }
     }
     if (offers.isEmpty()) {
-      return new ChatReply("ok", "어떤 상품의 가격이나 남은 수량이 궁금한지 알려주세요. 예) 푸들 가격 얼마야?", null);
+      return new ChatReply("ok", ChatbotMessages.ASK_WHICH_PRICE, null);
     }
     boolean anyInStock = false;
     for (ItemOffer offer : offers) {
       anyInStock |= offer.isInStock();
     }
-    String reply = "관련 상품의 가격과 남은 수량이에요.";
-    reply += anyInStock ? "\n이 상품을 장바구니에 담을까요? 원하는 품목의 [장바구니 담기] 버튼을 눌러 주세요." : "\n아쉽게도 지금은 모두 품절이에요.";
+    String reply = ChatbotMessages.PRICE_INTRO + "\n"
+        + (anyInStock ? ChatbotMessages.PRICE_ASK_ADD : ChatbotMessages.PRICE_SOLD_OUT);
     return new ChatReply("ok", reply, null, offers);
   }
 

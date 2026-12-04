@@ -36,7 +36,41 @@
   var script = document.currentScript || document.getElementById('jps-chatbot-script');
   var contextPath = (script && script.getAttribute('data-context-path')) || '';
 
+  /**
+   * 화면에 보이는 정해진 문구는 모두 여기에 둔다 (서버가 보내는 답변 문구는 ChatbotMessages.java).
+   * 인사말과 연결 오류 문구는 서버가 응답하지 못할 때도 보여야 해서 브라우저 쪽에 둔다.
+   */
+  var MESSAGES = {
+    greeting: '안녕하세요! JPetStore AI 상담봇이에요. 🦜\n'
+      + '원하는 반려동물의 특징을 말해 주시면 어울리는 상품을 찾아드릴게요.\n'
+      + '"새 사고 싶어", "푸들 가격 얼마야?", "골든 리트리버 잘 걸리는 병은?", "장바구니에 뭐 담았어?"처럼 물어보셔도 돼요.',
+    title: '🦜 JPetStore AI 챗봇',
+    dialogLabel: 'JPetStore AI 챗봇',
+    closeLabel: '챗봇 닫기',
+    openToggleLabel: 'AI 챗봇 열기',
+    closeToggleLabel: 'AI 챗봇 닫기',
+    placeholder: '궁금한 점을 물어보세요',
+    inputLabel: '챗봇에게 질문하기',
+    send: '전송',
+    price: '가격 ',
+    stock: '남은 수량 ',
+    animalUnit: '마리',
+    soldOut: '품절',
+    addToCart: '장바구니 담기',
+    cartLink: '장바구니 보기 →',
+    cartFailed: '장바구니에 담지 못했어요. 잠시 후 다시 시도해 주세요.',
+    noReply: '응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.',
+    tooMany: '질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.',
+    offline: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 질문해 주세요.',
+    serverDown: '챗봇 서버가 잠시 응답하지 않아요 (재시작 중일 수 있어요). 잠시 후 다시 질문해 주세요.',
+    httpError: function (status) {
+      return MESSAGES.httpError(status);
+    }
+  };
+
   var STORAGE_KEY = 'jps-chatbot-state-v2';
+  /** 지금 로그인한 사용자 (로그아웃 상태면 빈 문자열). 대화 기록의 주인을 가리는 데만 쓰고, 이름 그대로 저장하지는 않는다. */
+  var currentUser = (script && script.getAttribute('data-user')) || '';
   /** 보관할 최대 메시지 수. */
   var MAX_HISTORY = 100;
 
@@ -57,7 +91,30 @@
       saved.history = [];
     }
     delete saved.mode; // 이전 버전(기능 버튼)의 입력 모드 값은 쓰지 않는다
+    // 로그인/로그아웃으로 사용자가 바뀌면 이전 사람의 대화(주문 내역, 계정 정보 등)를 지운다
+    var owner = ownerKey(currentUser);
+    if (saved.owner !== owner) {
+      saved.history = [];
+      saved.owner = owner;
+      try {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      } catch (e) {
+        // 저장소를 쓸 수 없으면 지울 것도 없다
+      }
+    }
     return saved;
+  }
+
+  /** 사용자 이름을 그대로 남기지 않도록 짧은 해시로 바꾼다 (비교용). */
+  function ownerKey(user) {
+    if (!user) {
+      return 'anonymous';
+    }
+    var hash = 5381;
+    for (var i = 0; i < user.length; i++) {
+      hash = ((hash * 33) ^ user.charCodeAt(i)) >>> 0;
+    }
+    return 'u' + hash.toString(36);
   }
 
   function saveState() {
@@ -114,15 +171,15 @@
   /** JSON 답이 없을 때 보여줄 안내. */
   function errorText(status) {
     if (status === 429) {
-      return '질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.';
+      return MESSAGES.tooMany;
     }
     if (status === 0) {
-      return '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 질문해 주세요.';
+      return MESSAGES.offline;
     }
     if (status === 404 || status === 502 || status === 503 || status === 504) {
-      return '챗봇 서버가 잠시 응답하지 않아요 (재시작 중일 수 있어요). 잠시 후 다시 질문해 주세요.';
+      return MESSAGES.serverDown;
     }
-    return '응답을 받지 못했어요 (오류 ' + status + '). 잠시 후 다시 시도해 주세요.';
+    return MESSAGES.httpError(status);
   }
 
   /** 현재 상품 페이지라면 productId 를 넘겨 후기 질문 대상을 정한다. */
@@ -138,13 +195,13 @@
     // ---- 패널 ----
     var panel = el('div', 'cb-panel');
     panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', 'JPetStore AI 챗봇');
+    panel.setAttribute('aria-label', MESSAGES.dialogLabel);
 
     var header = el('div', 'cb-header');
-    header.appendChild(el('span', 'cb-title', '🦜 JPetStore AI 챗봇'));
+    header.appendChild(el('span', 'cb-title', MESSAGES.title));
     var close = el('button', 'cb-close', '×');
     close.type = 'button';
-    close.setAttribute('aria-label', '챗봇 닫기');
+    close.setAttribute('aria-label', MESSAGES.closeLabel);
     header.appendChild(close);
     panel.appendChild(header);
 
@@ -156,9 +213,9 @@
     var input = el('input');
     input.type = 'text';
     input.maxLength = 500;
-    input.placeholder = '궁금한 점을 물어보세요';
-    input.setAttribute('aria-label', '챗봇에게 질문하기');
-    var send = el('button', 'cb-send', '전송');
+    input.placeholder = MESSAGES.placeholder;
+    input.setAttribute('aria-label', MESSAGES.inputLabel);
+    var send = el('button', 'cb-send', MESSAGES.send);
     send.type = 'submit';
     form.appendChild(input);
     form.appendChild(send);
@@ -192,17 +249,18 @@
       name.href = contextPath + '/catalog/viewItem?itemId=' + encodeURIComponent(item.itemId);
       info.appendChild(name);
       info.appendChild(el('div', 'cb-item-meta',
-        '가격 ' + formatPrice(item.listPrice) + ' · ' + (item.quantity > 0 ? '남은 수량 ' + formatCount(item.quantity) + '마리' : '품절')));
+        MESSAGES.price + formatPrice(item.listPrice) + ' · '
+          + (item.quantity > 0 ? MESSAGES.stock + formatCount(item.quantity) + MESSAGES.animalUnit : MESSAGES.soldOut)));
       row.appendChild(info);
 
-      var add = el('button', 'cb-add', item.quantity > 0 ? '장바구니 담기' : '품절');
+      var add = el('button', 'cb-add', item.quantity > 0 ? MESSAGES.addToCart : MESSAGES.soldOut);
       add.type = 'button';
       add.disabled = !(item.quantity > 0);
       add.onclick = function () {
         add.disabled = true;
         request('POST', '/chatbot/cart', { itemId: item.itemId }, function (ok, data) {
           add.disabled = false;
-          var text = data && data.reply ? data.reply : '장바구니에 담지 못했어요. 잠시 후 다시 시도해 주세요.';
+          var text = data && data.reply ? data.reply : MESSAGES.cartFailed;
           addMessage({ role: ok ? 'bot' : 'error', text: text, cartLink: ok });
         });
       };
@@ -287,7 +345,7 @@
         renderActions(msg, m.actions);
       }
       if (m.cartLink) {
-        var cart = el('a', 'cb-cart-link', '장바구니 보기 →');
+        var cart = el('a', 'cb-cart-link', MESSAGES.cartLink);
         cart.href = contextPath + '/cart';
         msg.appendChild(document.createElement('br'));
         msg.appendChild(cart);
@@ -308,7 +366,7 @@
     }
 
     function handleReply(ok, data) {
-      var text = data && data.reply ? data.reply : '응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.';
+      var text = data && data.reply ? data.reply : MESSAGES.noReply;
       addMessage({ role: ok ? 'bot' : 'error', text: text, products: ok && data ? data.products : null,
         items: ok && data ? data.items : null, links: ok && data ? data.links : null,
         actions: ok && data ? data.actions : null });
@@ -347,7 +405,7 @@
     function setOpen(open) {
       setClass(root, 'open', open);
       setClass(root, 'cb-shrunk', false);
-      toggle.setAttribute('aria-label', open ? 'AI 챗봇 닫기' : 'AI 챗봇 열기');
+      toggle.setAttribute('aria-label', open ? MESSAGES.closeToggleLabel : MESSAGES.openToggleLabel);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       state.open = open;
       saveState();
@@ -392,9 +450,7 @@
     root.addEventListener('keydown', restore);
 
     // ---- 초기 화면 ----
-    renderMessage({ role: 'bot', text: '안녕하세요! JPetStore AI 상담봇이에요. 🦜\n'
-      + '원하는 반려동물의 특징을 말해 주시면 어울리는 상품을 찾아드릴게요.\n'
-      + '"푸들 가격 얼마야?", "골든 리트리버 잘 걸리는 병은?", "퀴즈는 어떻게 풀어?"처럼 물어보셔도 돼요.' });
+    renderMessage({ role: 'bot', text: MESSAGES.greeting });
     for (var i = 0; i < state.history.length; i++) {
       renderMessage(state.history[i]);
     }
