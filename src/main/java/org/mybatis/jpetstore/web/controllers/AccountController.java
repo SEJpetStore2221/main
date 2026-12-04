@@ -50,6 +50,14 @@ public class AccountController {
   /** The edit account view. */
   private static final String EDIT_ACCOUNT_VIEW = "account/EditAccountForm";
 
+  /**
+   * Session attribute: where to go after signing in. Only {@link #AFTER_SIGNON_QUIZ} is honored, so it cannot be used
+   * to send the user to another site.
+   */
+  public static final String AFTER_SIGNON = "afterSignon";
+  /** The pre-purchase quiz, which needs a signed-in user. */
+  public static final String AFTER_SIGNON_QUIZ = "/quiz";
+
   /** The language list. */
   private static final List<String> LANGUAGE_LIST = Collections.unmodifiableList(Arrays.asList("english", "japanese"));
   /** The category list. */
@@ -102,7 +110,10 @@ public class AccountController {
     List<Product> myList = catalogService.getProductListByCategory(account.getFavouriteCategoryId());
     request.changeSessionId();
     session.setAttribute("accountBean", new AccountSession(account, myList, true));
-    return "redirect:/catalog";
+    // a buyer sent here from the quiz goes back to it
+    Object next = session.getAttribute(AFTER_SIGNON);
+    session.removeAttribute(AFTER_SIGNON);
+    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/catalog";
   }
 
   /**

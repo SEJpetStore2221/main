@@ -242,6 +242,40 @@ class AccountControllerTest {
   }
 
   @Test
+  void loginFromTheQuizGoesBackToTheQuizOnce() {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(AccountController.AFTER_SIGNON, AccountController.AFTER_SIGNON_QUIZ);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setSession(session);
+    Account account = new Account();
+    account.setUsername("j2ee");
+    account.setFavouriteCategoryId("FISH");
+    when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
+    when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
+
+    assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
+        .isEqualTo("redirect:/quiz");
+    assertThat(session.getAttribute(AccountController.AFTER_SIGNON)).isNull();
+    // the next sign-in goes to the catalog as usual
+    assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
+        .isEqualTo("redirect:/catalog");
+  }
+
+  @Test
+  void loginIgnoresAnyOtherPageToGoBackTo() {
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(AccountController.AFTER_SIGNON, "//evil.example");
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.setSession(session);
+    Account account = new Account();
+    account.setUsername("j2ee");
+    when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
+
+    assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
+        .isEqualTo("redirect:/catalog");
+  }
+
+  @Test
   void failedLoginDoesNotRotateOrAuthenticate() {
     MockHttpSession session = new MockHttpSession();
     MockHttpServletRequest request = new MockHttpServletRequest();
