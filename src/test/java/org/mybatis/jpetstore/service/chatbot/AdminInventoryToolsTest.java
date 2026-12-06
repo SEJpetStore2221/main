@@ -82,6 +82,15 @@ class AdminInventoryToolsTest {
   }
 
   @Test
+  void reorderRuleStatesTheFormulaNotAMinimumOrderQuantity() {
+    when(stockMapper.getStockWithSales(AdminInventoryTools.SALES_DAYS)).thenReturn(List.of());
+
+    // "최소 20개" 로 쓰면 AI 가 "추천 수량은 최소 20개"로 옮겨, 15개 같은 실제 추천 수량과 어긋나 보였다
+    assertThat(tools.reorderList()).contains("추천 발주 수량 = 목표 재고 - 현재 재고").contains("목표 재고는 최근 30일 판매량과 20개 중 큰 값")
+        .doesNotContain("최소 20");
+  }
+
+  @Test
   void summaryCountsOutLowAndAvailableItems() {
     when(stockMapper.getStockWithSales(AdminInventoryTools.SALES_DAYS))
         .thenReturn(List.of(stock("EST-1", "FI-SW-01", "Angelfish", 0, 0, true),

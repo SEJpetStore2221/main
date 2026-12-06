@@ -134,8 +134,8 @@ public class AdminInventoryTools {
         .thenComparingInt(StockStatus::getQuantity).thenComparing(StockStatus::getItemId));
     StringBuilder text = new StringBuilder();
     text.append("발주 기준: 판매 중인 상품 중 재고 ").append(LOW_STOCK).append("개 이하이거나 최근 ").append(SALES_DAYS).append("일 판매 속도로 ")
-        .append(COVER_DAYS).append("일 안에 바닥나는 품목. 추천 수량은 ").append(TARGET_DAYS).append("일 판매량(최소 ").append(MIN_TARGET)
-        .append("개)까지 채우는 양.\n");
+        .append(COVER_DAYS).append("일 안에 바닥나는 품목. 추천 발주 수량 = 목표 재고 - 현재 재고 (목표 재고는 최근 ").append(TARGET_DAYS)
+        .append("일 판매량과 ").append(MIN_TARGET).append("개 중 큰 값).\n");
     if (needed.isEmpty()) {
       text.append("지금 발주가 필요한 품목은 없습니다.");
       return text.toString();
