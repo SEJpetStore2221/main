@@ -44,7 +44,7 @@
         <h2>구매 전 퀴즈 결과</h2>
         <p class="Summary">
             <c:out value="${productName}" /> · 주문 #${orderId} ·
-            ${fn:length(quizResults)}문제 중 ${firstTryCount}문제를 맞혔어요
+            ${fn:length(quizResults)}문제 중 ${firstTryCount}문제를 한 번에 맞췄어요.
         </p>
 
         <c:forEach var="result" items="${quizResults}" varStatus="status">

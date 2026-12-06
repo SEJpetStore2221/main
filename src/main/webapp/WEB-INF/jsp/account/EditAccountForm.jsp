@@ -81,7 +81,7 @@
                     </div>
                     <c:choose>
                         <c:when test="${animal.quizTaken}">
-                            <div class="QuizSummary">퀴즈: ${animal.quizCount}문제 중 ${animal.firstTryCount}문제 정답</div>
+                            <div class="QuizSummary">퀴즈: ${animal.quizCount}문제 중 ${animal.firstTryCount}문제를 한 번에 맞췄어요.</div>
                             <a class="QuizLink" href="${pageContext.request.contextPath}/quiz/result?orderId=${animal.orderId}&amp;productId=${animal.productId}">퀴즈 결과 보기 ›</a>
                         </c:when>
                         <c:otherwise>
