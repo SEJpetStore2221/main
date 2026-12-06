@@ -22,7 +22,8 @@ import org.mybatis.jpetstore.domain.Account;
 import org.springframework.stereotype.Service;
 
 /**
- * 챗봇에서 "퀴즈"를 물으면 안내하는 곳. 실제 퀴즈는 팀원이 만든 /quiz (QuizController) 에 있다: 장바구니에 담은 동물마다 3문제씩 나오고, 통과해야 결제할 수 있다.
+ * 챗봇에서 "퀴즈"를 물으면 안내하는 곳. 실제 퀴즈는 팀원이 만든 /quiz (QuizController) 에 있다: 장바구니에 담은 동물마다 3~4문제씩(기본 3문제 + 후기 기반 문제 최대 1개) 나오고,
+ * 통과해야 결제할 수 있다.
  * <p>
  * 결제(주문)는 로그인해야 할 수 있으므로, 로그인 전에는 로그인부터 안내하고 로그인 링크를 준다. 로그인 후에는 퀴즈 안내와 퀴즈 링크를 준다.
  */

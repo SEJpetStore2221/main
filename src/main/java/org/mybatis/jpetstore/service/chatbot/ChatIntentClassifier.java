@@ -32,7 +32,7 @@ public class ChatIntentClassifier {
   public enum Intent {
     /** 상품 추천/상담 (기본값). */
     PRODUCT,
-    /** 퀴즈 안내 (장바구니 결제 시 동물별 3문제, /quiz). */
+    /** 퀴즈 안내 (장바구니 결제 시 동물별 3~4문제, /quiz). */
     QUIZ,
     /** 구매자 후기 질문. */
     REVIEW,

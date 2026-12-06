@@ -58,7 +58,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  * <li>POST /chatbot/chat {"message","productId"} : 챗봇 화면이 쓰는 단일 창구. 질문 내용으로 기능을 골라 보낸다
  * ({@link ChatIntentClassifier})</li>
- * <li>GET /chatbot/quiz, POST /chatbot/quiz : 퀴즈 안내 (장바구니 결제 시 동물별 3문제, /quiz 링크)</li>
+ * <li>GET /chatbot/quiz, POST /chatbot/quiz : 퀴즈 안내 (장바구니 결제 시 동물별 3~4문제, /quiz 링크)</li>
  * <li>POST /chatbot/review {"productId","message"} : 구매자 후기 질문 (준비 중)</li>
  * <li>"내 주문 내역", "내 정보" 질문은 세션에 로그인된 본인의 정보로만 답한다 ({@link MyAccountAnswerService})</li>
  * <li>POST /chatbot/cart {"itemId"} : 챗봇의 [장바구니 담기] 버튼. 세션 장바구니(CartController 와 같은 "cart")에 실제로 담는다</li>

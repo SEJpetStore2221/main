@@ -127,7 +127,7 @@ class PetCareServiceTest {
   void quizGuideLinksToQuizPageAfterLogin() {
     ChatReply reply = new AdoptionQuizService().start(new org.mybatis.jpetstore.domain.Account());
     assertThat(reply.getStatus()).isEqualTo("ok");
-    assertThat(reply.getReply()).isEqualTo("장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!");
+    assertThat(reply.getReply()).isEqualTo("장바구니에 담고 결제 시 동물별 3~4문제 퀴즈가 나와요!");
     assertThat(reply.getLinks()).extracting("url").containsExactly("/quiz");
   }
 
