@@ -166,7 +166,7 @@ public final class ChatbotMessages {
   }
 
   public static String quizResult(boolean taken, int quizCount, int firstTryCount) {
-    return taken ? " (퀴즈 " + quizCount + "문제 중 " + firstTryCount + "문제 한 번에 정답)" : " (퀴즈 기록 없음)";
+    return taken ? " (퀴즈 " + quizCount + "문제 중 " + firstTryCount + "문제를 한 번에 맞췄어요)" : " (퀴즈 기록 없음)";
   }
 
   // ---- 동물 정보 ----
