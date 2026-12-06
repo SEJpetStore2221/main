@@ -104,13 +104,24 @@ public class PetCareService {
         reply.append("\n\n");
       }
       reply.append('[').append(entry.name).append(']');
+      PetFoodSafety.Group group = PetFoodSafety.groupOfProduct(productId);
+      String toxic = group == null ? null : PetFoodSafety.toxicSummary(group);
       for (Topic topic : topics) {
         reply.append("\n• ").append(topic.label).append(": ").append(textOf(entry, topic));
+        if (topic == Topic.FOOD && toxic != null) {
+          reply.append("\n• ").append(toxic);
+        }
       }
       // Claude 에게는 네 주제를 모두 넘겨 "산책은 몇 번?"처럼 세부 질문에도 답할 수 있게 한다
       reference.append("[").append(entry.name).append("]\n");
       for (Topic topic : Topic.values()) {
         reference.append(topic.label).append(": ").append(textOf(entry, topic)).append('\n');
+      }
+      if (toxic != null) {
+        reference.append(toxic).append('\n');
+      }
+      if (group != null && topics.contains(Topic.FOOD)) {
+        sources.addAll(PetFoodSafety.sourcesOf(group));
       }
       Product product = products.get(productId);
       if (product != null) {
@@ -134,6 +145,40 @@ public class PetCareService {
       answer = reply.toString();
     }
     return new ChatReply("ok", answer + "\n\n" + ChatbotMessages.CARE_DISCLAIMER, productLinks, null, sources);
+  }
+
+  /**
+   * 사람 음식 / 위험한 음식 질문 ("강아지 포도 먹여도 돼?", "고양이가 초콜릿 먹었어"). 동물 이름(품목, 종류)으로 대상을 찾고, 없으면 "이 아이"처럼 지금 보는 상품을 가리킬 때만 그 상품을
+   * 쓴다. 동물을 모르면 여러 동물에게 공통으로 위험한 음식을 알려주고 어떤 동물인지 묻는다.
+   */
+  public ChatReply answerFoodSafety(String question, String currentProductId) {
+    String animalText = PetFoodSafety.withoutFoodWords(question);
+    Map<String, String> names = new LinkedHashMap<>();
+    for (Product product : productEmbeddingMapper.getAllProducts()) {
+      names.put(product.getProductId(), product.getName());
+    }
+    List<String> productIds = new ArrayList<>(KoreanProductNames.findMentioned(animalText, names));
+    if (productIds.isEmpty() && currentProductId != null && ChatbotService.refersToCurrentProduct(question)) {
+      productIds.add(currentProductId);
+    }
+    List<PetFoodSafety.Target> targets = new ArrayList<>();
+    java.util.Set<PetFoodSafety.Group> covered = java.util.EnumSet.noneOf(PetFoodSafety.Group.class);
+    for (String productId : productIds) {
+      PetFoodSafety.Target target = PetFoodSafety.Target.ofProduct(productId);
+      if (target != null) {
+        targets.add(target);
+        covered.add(target.group);
+      }
+    }
+    // "강아지 포도 먹여도 돼?"처럼 종류만 말했으면 종류 전체 기준으로 (품목을 말한 종류는 빼고)
+    for (String categoryId : KoreanProductNames.findMentionedCategories(animalText)) {
+      for (PetFoodSafety.Group group : PetFoodSafety.groupsOfCategory(categoryId)) {
+        if (covered.add(group)) {
+          targets.add(PetFoodSafety.Target.ofGroup(group));
+        }
+      }
+    }
+    return PetFoodSafety.answer(question, targets);
   }
 
   /** 질문에 나온 주제만. 아무 주제도 없으면 네 가지 모두. */

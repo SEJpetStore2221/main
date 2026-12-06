@@ -40,6 +40,7 @@ import org.mybatis.jpetstore.service.chatbot.ChatbotUnavailableException;
 import org.mybatis.jpetstore.service.chatbot.MyAccountAnswerService;
 import org.mybatis.jpetstore.service.chatbot.PetCareService;
 import org.mybatis.jpetstore.service.chatbot.ReviewQuestionService;
+import org.mybatis.jpetstore.service.chatbot.SupportAnswers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -106,6 +107,13 @@ public class ChatbotController {
     }
     String productId = request.get("productId");
     switch (intentClassifier.classify(message)) {
+      case EMERGENCY:
+        // 진단/증상/응급/죽음: 동물 정보나 상품 추천 없이 동물병원·수의사 상담만 안내한다
+        return ResponseEntity.ok(SupportAnswers.emergency(message));
+      case REFUND:
+        return ResponseEntity.ok(SupportAnswers.refund(signedInAccount(session)));
+      case FOOD_SAFETY:
+        return ResponseEntity.ok(petCareService.answerFoodSafety(message, productId));
       case QUIZ:
         return ResponseEntity.ok(adoptionQuizService.start(signedInAccount(session)));
       case REVIEW:
@@ -240,11 +248,20 @@ public class ChatbotController {
     return Collections.singletonMap("reply", ChatInputGuard.TOO_MANY_REPLY);
   }
 
+  /** AI 연결 실패. 원인(API 키 누락, HTTP 코드 등)은 로그에만 남기고 사용자에게는 정해진 문구만 보여준다. */
   @ExceptionHandler(ChatbotUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public Map<String, String> handleUnavailable(ChatbotUnavailableException e) {
     log.warn("Chatbot unavailable: {}", e.getMessage());
-    return Collections.singletonMap("reply", ChatbotMessages.AI_UNAVAILABLE + " (" + e.getMessage() + ")");
+    return Collections.singletonMap("reply", ChatbotMessages.AI_UNAVAILABLE);
+  }
+
+  /** 그 밖의 예상하지 못한 오류도 내부 내용(예외 메시지, 스택)을 보여주지 않는다. */
+  @ExceptionHandler(Exception.class)
+  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+  public Map<String, String> handleUnexpected(Exception e) {
+    log.error("Chatbot error", e);
+    return Collections.singletonMap("reply", ChatbotMessages.UNEXPECTED_ERROR);
   }
 
 }
