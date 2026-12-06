@@ -63,9 +63,8 @@
     tooMany: '질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.',
     offline: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 질문해 주세요.',
     serverDown: '챗봇 서버가 잠시 응답하지 않아요 (재시작 중일 수 있어요). 잠시 후 다시 질문해 주세요.',
-    httpError: function (status) {
-      return MESSAGES.httpError(status);
-    }
+    // 상태 코드나 내부 오류 내용은 보여주지 않는다
+    httpError: '답변을 준비하다 문제가 생겼어요. 잠시 후 다시 질문해 주세요.'
   };
 
   var STORAGE_KEY = 'jps-chatbot-state-v2';
@@ -179,7 +178,7 @@
     if (status === 404 || status === 502 || status === 503 || status === 504) {
       return MESSAGES.serverDown;
     }
-    return MESSAGES.httpError(status);
+    return MESSAGES.httpError;
   }
 
   /** 현재 상품 페이지라면 productId 를 넘겨 후기 질문 대상을 정한다. */

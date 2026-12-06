@@ -43,8 +43,33 @@ public class ChatIntentClassifier {
     /** 로그인한 사용자 본인의 구매 내역 / 계정 정보. */
     MY_ACCOUNT,
     /** 장바구니에 담은 내역 (로그인 전/후로 안내가 다르다). */
-    CART
+    CART,
+    /** 병 진단 / 증상 / 응급 / 죽음 → 동물병원, 수의사 상담 안내만 (상품 추천 없음). */
+    EMERGENCY,
+    /** 환불 / 교환 / 반품 → 상담사 전화 연결 안내. */
+    REFUND,
+    /** 사람 음식 / 위험한 음식을 먹여도 되는지, 먹었을 때 ({@link PetFoodSafety}). */
+    FOOD_SAFETY
   }
+
+  /**
+   * 응급 상황이나 지금 아픈 증상을 말하는 표현. 이런 질문에는 동물 정보나 상품 추천 대신 동물병원으로 안내한다. "아파트"처럼 다른 낱말 안에 들어 있는 경우를 피하려고 활용형으로 적는다.
+   */
+  private static final List<String> EMERGENCY_KEYWORDS = List.of("응급", "위급", "위독", "죽었", "죽어", "죽을", "죽음", "죽은", "사망",
+      "무지개다리", "숨을안쉬", "숨이멎", "호흡곤란", "숨을못", "숨을잘못", "숨쉬기힘", "헐떡", "경련", "발작", "쓰러", "기절", "의식이없", "피를", "피가나", "피가났",
+      "출혈", "혈변", "혈뇨", "토해", "토했", "토를", "구토", "설사", "기침", "열이나", "열이있", "아파요", "아파해", "아파하", "아파서", "아픈것같", "아픈거같",
+      "아픈가", "아픈데", "다쳤", "다친", "골절", "부러졌", "절뚝", "절룩", "마비", "못걸", "못일어", "밥을안먹", "사료를안먹", "아무것도안먹", "먹지않아", "식욕이없",
+      "기운이없", "축처", "중독", "독을");
+
+  /** 진단을 묻는 표현. "잘 걸리는 병 증상" 같은 품종 정보 질문은 키우는 법·병 정보(CARE)로 둔다. */
+  private static final List<String> DIAGNOSIS_KEYWORDS = List.of("진단", "증상", "무슨병", "어디가아", "병에걸린", "병걸린", "병인가", "병인지",
+      "아픈건가");
+
+  /** "잘 걸리는 병", "유전병"처럼 품종 정보를 묻는 말. */
+  private static final List<String> BREED_HEALTH_WORDS = List.of("잘걸리", "걸리기쉬", "걸리는병", "흔한병", "유전", "주의할병", "조심할병");
+
+  private static final List<String> REFUND_KEYWORDS = List.of("환불", "교환", "반품", "주문취소", "결제취소", "구매취소", "취소하고싶", "돌려보내",
+      "되돌려", "파양", "refund", "exchange");
 
   /** "퀴즈"라는 말이 있을 때만 퀴즈 안내. "강아지 테스트", "고양이 병 진단"처럼 다른 말로는 퀴즈로 보내지 않는다. */
   private static final List<String> QUIZ_KEYWORDS = List.of("퀴즈", "quiz");
@@ -75,6 +100,13 @@ public class ChatIntentClassifier {
       return Intent.PRODUCT;
     }
     String normalized = message.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    // 아프거나 위급한 상황이 가장 먼저: 챗봇이 판단하지 않고 동물병원으로 안내한다
+    if (isEmergency(normalized)) {
+      return Intent.EMERGENCY;
+    }
+    if (containsAny(normalized, REFUND_KEYWORDS)) {
+      return Intent.REFUND;
+    }
     if (containsAny(normalized, CART_KEYWORDS)) {
       return containsAny(normalized, ADD_TO_CART_WORDS) ? Intent.PRICE_STOCK : Intent.CART;
     }
@@ -89,6 +121,9 @@ public class ChatIntentClassifier {
     if (containsAny(normalized, QUIZ_KEYWORDS)) {
       return Intent.QUIZ;
     }
+    if (PetFoodSafety.isFoodSafetyQuestion(normalized)) {
+      return Intent.FOOD_SAFETY;
+    }
     if (containsAny(normalized, PRICE_STOCK_KEYWORDS) || normalized.replace("얼마나", "").contains("얼마")) {
       return Intent.PRICE_STOCK;
     }
@@ -96,6 +131,13 @@ public class ChatIntentClassifier {
       return Intent.CARE;
     }
     return Intent.PRODUCT;
+  }
+
+  private static boolean isEmergency(String normalized) {
+    if (containsAny(normalized, EMERGENCY_KEYWORDS)) {
+      return true;
+    }
+    return containsAny(normalized, DIAGNOSIS_KEYWORDS) && !containsAny(normalized, BREED_HEALTH_WORDS);
   }
 
   private static boolean containsAny(String text, List<String> keywords) {

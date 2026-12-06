@@ -42,7 +42,8 @@ class ChatIntentClassifierTest {
   void onlyTheWordQuizMeansQuiz() {
     // "퀴즈"라는 말이 없으면 퀴즈 안내가 나오지 않는다
     assertThat(classifier.classify("강아지 테스트")).isNotEqualTo(Intent.QUIZ);
-    assertThat(classifier.classify("고양이 병 진단")).isEqualTo(Intent.CARE);
+    // 진단 요청은 퀴즈가 아니라 동물병원 안내
+    assertThat(classifier.classify("고양이 병 진단")).isEqualTo(Intent.EMERGENCY);
     assertThat(classifier.classify("입양전 테스트")).isNotEqualTo(Intent.QUIZ);
     assertThat(classifier.classify("자가진단 해볼래")).isNotEqualTo(Intent.QUIZ);
     assertThat(classifier.classify("제가 강아지를 키울 준비가 됐을까요?")).isNotEqualTo(Intent.QUIZ);
@@ -102,6 +103,40 @@ class ChatIntentClassifierTest {
     assertThat(classifier.classify("푸들 장바구니에 담아줘")).isEqualTo(Intent.PRICE_STOCK);
     assertThat(classifier.classify("왜 핀치가 아파트에 좋아?")).isEqualTo(Intent.CARE);
     assertThat(classifier.classify("불독 장점이 뭐야?")).isEqualTo(Intent.CARE);
+  }
+
+  @Test
+  void symptomsEmergencyAndDeathGoToVet() {
+    assertThat(classifier.classify("강아지가 갑자기 토하고 설사해요")).isEqualTo(Intent.EMERGENCY);
+    assertThat(classifier.classify("고양이가 숨을 잘 못 쉬어요 응급이에요")).isEqualTo(Intent.EMERGENCY);
+    assertThat(classifier.classify("우리 푸들이 무슨 병인지 진단해줘")).isEqualTo(Intent.EMERGENCY);
+    assertThat(classifier.classify("금붕어가 죽었어요")).isEqualTo(Intent.EMERGENCY);
+    assertThat(classifier.classify("앵무새가 아파요")).isEqualTo(Intent.EMERGENCY);
+    // 품종이 잘 걸리는 병을 묻는 건 정보 질문 (CARE), 아파트는 아프다는 뜻이 아님
+    assertThat(classifier.classify("골든 리트리버 잘 걸리는 병 증상 알려줘")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("아파트에서 키우기 좋은 동물 추천해줘")).isNotEqualTo(Intent.EMERGENCY);
+  }
+
+  @Test
+  void refundAndExchangeGoToCounselor() {
+    assertThat(classifier.classify("강아지 환불하고 싶어요")).isEqualTo(Intent.REFUND);
+    assertThat(classifier.classify("다른 고양이로 교환 가능해?")).isEqualTo(Intent.REFUND);
+    assertThat(classifier.classify("주문 취소하고 싶어")).isEqualTo(Intent.REFUND);
+    assertThat(classifier.classify("반품 어떻게 해요")).isEqualTo(Intent.REFUND);
+  }
+
+  @Test
+  void humanAndDangerousFoodQuestions() {
+    assertThat(classifier.classify("강아지 포도 먹여도 돼?")).isEqualTo(Intent.FOOD_SAFETY);
+    assertThat(classifier.classify("고양이가 초콜릿 먹었어")).isEqualTo(Intent.FOOD_SAFETY);
+    assertThat(classifier.classify("강아지한테 떡볶이 먹였어")).isEqualTo(Intent.FOOD_SAFETY);
+    assertThat(classifier.classify("앵무새가 아보카도를 먹어서 걱정돼")).isEqualTo(Intent.FOOD_SAFETY);
+    assertThat(classifier.classify("앵무새한테 사람 음식 줘도 돼?")).isEqualTo(Intent.FOOD_SAFETY);
+    assertThat(classifier.classify("푸들 당근 줘도 돼요?")).isEqualTo(Intent.FOOD_SAFETY);
+    // 먹이 일반 질문은 키우는 법·먹이 정보 (CARE)
+    assertThat(classifier.classify("물고기 먹이 하루 몇 번 줘도 돼?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("강아지 간식 줘도 돼?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("이구아나는 뭘 먹어?")).isEqualTo(Intent.CARE);
   }
 
   @Test

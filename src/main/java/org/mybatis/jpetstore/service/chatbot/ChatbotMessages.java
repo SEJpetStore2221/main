@@ -45,7 +45,34 @@ public final class ChatbotMessages {
   /** 안내와 함께 보여주는 예시 질문 버튼 (누르면 그대로 질문이 간다). */
   public static final List<String> EXAMPLE_QUESTIONS = List.of("아파트에서 키우기 좋은 반려동물 추천해줘", "새 사고 싶어", "페르시안 잘 걸리는 병 알려줘");
 
-  public static final String AI_UNAVAILABLE = "지금은 AI 챗봇을 사용할 수 없어요.";
+  /** AI 연결 실패. 내부 오류 내용(API 키, HTTP 코드 등)은 로그에만 남기고 사용자에게는 이 문구만 보여준다. */
+  public static final String AI_UNAVAILABLE = "지금은 AI 상담 연결이 원활하지 않아요. 잠시 후 다시 질문해 주세요.";
+  /** 그 밖의 예상하지 못한 오류. */
+  public static final String UNEXPECTED_ERROR = "답변을 준비하다 문제가 생겼어요. 잠시 후 다시 질문해 주세요.";
+
+  // ---- 응급 / 진단 / 증상 / 죽음 (상품 추천 없이 동물병원·수의사 안내만) ----
+
+  public static final String EMERGENCY = "🚨 지금 바로 가까운 동물병원(야간이면 24시 동물병원)으로 데려가 주세요.\n"
+      + "아픈 증상이나 병의 진단은 챗봇이 판단할 수 없고, 빨리 진료받을수록 안전해요.\n" + "• 병원에 가기 전 전화로 증상을 먼저 알려 주면 도착하자마자 진료받기 쉬워요.\n"
+      + "• 사람 약을 먹이거나 억지로 토하게 하지 마세요.\n" + "• 언제부터, 어떤 증상이 있었는지 메모해 가면 진료에 도움이 돼요.\n" + "급하지 않아 보여도 꼭 수의사와 상담해 보세요.";
+
+  public static final String DEATH = "많이 놀라고 마음이 아프시겠어요.\n"
+      + "혹시 아직 숨을 쉬거나 조금이라도 반응이 있다면 지금 바로 가까운 동물병원(24시 동물병원)으로 데려가 주세요.\n"
+      + "아이를 떠나보낸 뒤의 절차(장례 등)나 궁금한 점도 다니던 동물병원 수의사와 상담하면 안내받을 수 있어요.";
+
+  public static final String LINK_FIND_HOSPITAL = "가까운 24시 동물병원 찾기 →";
+  /** 지도 검색 "24시 동물병원" (네이버 지도). */
+  public static final String FIND_HOSPITAL_URL = "https://map.naver.com/p/search/24%EC%8B%9C%20%EB%8F%99%EB%AC%BC%EB%B3%91%EC%9B%90";
+
+  // ---- 환불 / 교환 / 반품 ----
+
+  /** 고객센터 번호. ※ 예시용 가상 번호이므로 실제 운영 시 진짜 번호로 바꿔야 한다. */
+  public static final String SUPPORT_PHONE = "1670-4827";
+  public static final String SUPPORT_HOURS = "평일 10:00~18:00, 점심 12:00~13:00, 주말·공휴일 휴무";
+
+  public static final String REFUND = "환불·교환·반품은 생명이 있는 반려동물이라 상담사가 직접 확인하고 도와드려요.\n" + "📞 고객센터 " + SUPPORT_PHONE
+      + " (" + SUPPORT_HOURS + ")로 전화해 주세요.\n" + "주문 번호와 동물의 현재 상태를 알려 주시면 더 빨리 안내받을 수 있어요.\n"
+      + "동물이 아파 보인다면 상담 전에 먼저 가까운 동물병원에서 진료받아 주세요.";
 
   // ---- 상품 추천 ----
 
@@ -145,6 +172,19 @@ public final class ChatbotMessages {
   // ---- 동물 정보 ----
 
   public static final String CARE_DISCLAIMER = "※ 공개 자료를 요약한 일반 정보예요. 건강 문제는 꼭 수의사와 상담하세요.";
+
+  // ---- 사람 음식 / 위험한 음식 (PetFoodSafety) ----
+
+  public static final String FOOD_ASK_ANIMAL = "어떤 동물에게 먹이려는지 알려주시면 그 동물에 맞게 알려드릴게요. 예) 강아지 포도 먹여도 돼?";
+  public static final String FOOD_GENERAL = "사람 음식은 대부분의 반려동물에게 권하지 않아요. "
+      + "특히 초콜릿, 포도·건포도, 양파·마늘, 자일리톨(무설탕 껌·사탕), 술, 카페인, 아보카도는 여러 동물에게 위험해요.";
+  public static final String FOOD_ATE_TOXIC = "🚨 해로운 음식을 먹었다면 양이 적고 지금은 괜찮아 보여도 바로 가까운 동물병원으로 가 주세요.\n"
+      + "억지로 토하게 하지 말고, 무엇을 언제 얼마나 먹었는지 알려 주면 진료에 도움이 돼요 (포장지가 있으면 챙겨 가세요).";
+  public static final String FOOD_ATE_CAUTION = "조금 먹었다면 우선 상태를 지켜봐 주세요. 구토·설사·기운 없음 같은 변화가 보이면 바로 가까운 동물병원으로 가 주세요.";
+  public static final String FOOD_ATE_HUMAN = "사람 음식은 양념(소금·설탕·양파·마늘)이 들어 있으면 해로울 수 있어요. "
+      + "이상한 모습이 보이면 바로 가까운 동물병원으로 가 주세요.";
+  public static final String FOOD_NOT_HUMAN = "사람 음식이나 다른 동물의 먹이는 주지 않는 게 좋아요.";
+  public static final String FOOD_SAFE_NOTE = "양념 없이 익히거나 씻어서, 아주 조금만 간식으로 주세요. 주식은 전용 사료·먹이가 좋아요.";
 
   // ---- 퀴즈 / 후기 ----
 
