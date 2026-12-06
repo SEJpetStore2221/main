@@ -192,7 +192,25 @@ public final class ChatbotMessages {
   public static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!";
   /** 로그인 전: 결제(주문)는 로그인해야 할 수 있어서 로그인부터 안내한다. */
   public static final String QUIZ_GUIDE_BEFORE_LOGIN = "퀴즈는 결제할 때 나와서 먼저 로그인이 필요해요.\n로그인한 뒤 장바구니에 담고 결제하면 동물별 3문제 퀴즈가 나와요!";
-  public static final String REVIEW_COMING_SOON = "구매자 후기 질문 기능은 준비 중이에요. 곧 실제 구매자 후기를 근거로 답해드릴게요!";
+  /** 후기 질문인데 어떤 상품인지 알 수 없을 때 (상품 페이지가 아니고 동물 이름도 없음). */
+  public static final String ASK_WHICH_REVIEW = "어떤 동물의 후기가 궁금하신가요? 상품 페이지에서 물어보시거나 '푸들 후기 어때?'처럼 동물 이름을 넣어 주세요.";
+
+  /** 후기를 누가 쓸 수 있는지 (ReviewService.addReview 가 검사하는 규칙). Claude 근거 자료와 쓰는 법 안내에 함께 쓴다. */
+  public static final String REVIEW_RULE = "후기는 그 동물을 구매한 회원만 상품당 하나씩 쓸 수 있어요.";
+
+  /** "리뷰 어떻게 써?", "내 리뷰 지워줘" 같은 쓰기/삭제 방법 질문. */
+  public static final String REVIEW_HOW_TO = REVIEW_RULE + "\n• 쓰기: 로그인한 뒤 구매한 동물의 상품 페이지 아래 [리뷰 쓰기]에서 별점과 내용을 남겨 주세요."
+      + "\n• 삭제: 같은 페이지의 리뷰 목록에서 내 리뷰 옆 [삭제] 버튼을 누르면 돼요. 고치고 싶으면 삭제한 뒤 다시 써 주세요.";
+
+  public static String noReviews(String name) {
+    return "아직 " + name + " 후기가 없어요. 구매하신 분이 후기를 남기면 알려드릴게요!";
+  }
+
+  /** 예) [푸들] 평균 별점 4.3점 (후기 12개). */
+  public static String reviewSummary(String name, Double average, int count) {
+    String star = average == null ? "-" : BigDecimal.valueOf(average).setScale(1, RoundingMode.HALF_UP).toPlainString();
+    return "[" + name + "] 평균 별점 " + star + "점 (후기 " + count + "개)";
+  }
 
   // ---- 입력 검사 (ChatInputGuard) ----
 
