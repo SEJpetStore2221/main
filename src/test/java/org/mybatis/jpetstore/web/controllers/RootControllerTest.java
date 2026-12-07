@@ -31,9 +31,9 @@ class RootControllerTest {
    * Redirect to home returns redirect to index.
    */
   @Test
-  void redirectToHomeReturnsRedirectToIndex() {
-    String view = rootController.redirectToHome();
+  void homeShowsMainPageWithoutRedirect() {
+    String view = rootController.home();
 
-    assertThat(view).isEqualTo("redirect:/index.html");
+    assertThat(view).isEqualTo("catalog/Main");
   }
 }

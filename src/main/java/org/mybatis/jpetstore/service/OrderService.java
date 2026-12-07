@@ -150,6 +150,9 @@ public class OrderService {
   @Transactional
   public Order getOrder(int orderId) {
     Order order = orderMapper.getOrder(orderId);
+    if (order == null) {
+      return null; // 없는 주문번호
+    }
     order.setLineItems(lineItemMapper.getLineItemsByOrderId(orderId));
 
     order.getLineItems().forEach(lineItem -> {

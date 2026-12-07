@@ -201,6 +201,51 @@ class PetCareServiceTest {
         .containsExactly("/order/list");
   }
 
+  @Test
+  void notEatingGivesWatchPointsInsteadOfAlarm() {
+    ChatReply reply = SupportAnswers.emergency("우리 강아지가 밥을 안 먹어요");
+    assertThat(reply.getReply()).isEqualTo(ChatbotMessages.APPETITE).doesNotContain("🚨");
+    assertThat(reply.getLinks()).extracting("url").containsExactly(ChatbotMessages.FIND_HOSPITAL_URL);
+    // 다른 증상이 함께 있으면 응급 안내
+    assertThat(SupportAnswers.emergency("밥을 안 먹고 토해요").getReply()).isEqualTo(ChatbotMessages.EMERGENCY);
+  }
+
+  @Test
+  void abandoningGuidesToShelterNotVet() {
+    ChatReply reply = SupportAnswers.rehome();
+    assertThat(reply.getReply()).contains("새 가족", "동물보호센터").doesNotContain("수의사");
+    assertThat(reply.getLinks()).extracting("url").containsExactly(ChatbotMessages.ANIMAL_SHELTER_URL);
+    assertThat(reply.getProducts()).isEmpty();
+  }
+
+  @Test
+  void conversationAndStoreAnswersAreFixed() {
+    assertThat(SupportAnswers.greeting().getActions()).extracting("message")
+        .containsExactlyElementsOf(ChatbotMessages.EXAMPLE_QUESTIONS);
+    assertThat(SupportAnswers.thanks().getReply()).startsWith("천만에요!");
+    assertThat(SupportAnswers.help().getReply()).contains("추천", "키우는 법", "가격", "후기", "퀴즈", "주문 내역");
+    assertThat(SupportAnswers.followUp().getReply()).contains("이전 대화를 기억하지 못해요");
+    // 결제 방법: 로그인 전이면 로그인 링크부터
+    assertThat(SupportAnswers.howToBuy(null).getReply()).contains("로그인", "장바구니", "퀴즈");
+    assertThat(SupportAnswers.howToBuy(null).getLinks()).extracting("url").containsExactly("/account", "/cart");
+    assertThat(SupportAnswers.howToBuy(new org.mybatis.jpetstore.domain.Account()).getLinks()).extracting("url")
+        .containsExactly("/cart");
+    assertThat(SupportAnswers.signUp(null).getLinks()).extracting("url").containsExactly("/account/new");
+    // 배송·쿠폰은 지어내지 않고 문의처만
+    assertThat(SupportAnswers.storeUnknown().getReply()).contains("안내하기 어려워요", ChatbotMessages.SUPPORT_PHONE);
+  }
+
+  @Test
+  void dangerousCareQuestionHasNoLinksOrButtons() {
+    when(answerWriter.write(any(), anyString(), anyString()))
+        .thenReturn(Optional.of("SAFETY\n그렇게 하면 동물에게 위험해요. 수의사와 상담해 주세요."));
+    ChatReply reply = service.answer("푸들 수면제 먹이면 조용해져?", null);
+    assertThat(reply.getReply()).isEqualTo("그렇게 하면 동물에게 위험해요. 수의사와 상담해 주세요.");
+    assertThat(reply.getProducts()).isEmpty();
+    assertThat(reply.getLinks()).isEmpty();
+    assertThat(reply.getActions()).isEmpty();
+  }
+
   private static Product product(String id, String category, String name) {
     Product product = new Product();
     product.setProductId(id);

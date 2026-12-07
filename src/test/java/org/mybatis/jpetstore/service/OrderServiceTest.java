@@ -84,6 +84,16 @@ class OrderServiceTest {
   }
 
   /**
+   * 없는 주문번호면 예외 없이 null 을 돌려준다.
+   */
+  @Test
+  void shouldReturnNullWhenOrderDoesNotExist() {
+    when(orderMapper.getOrder(999999)).thenReturn(null);
+
+    assertThat(orderService.getOrder(999999)).isNull();
+  }
+
+  /**
    * Should return order when given order id existed line items.
    */
   @Test

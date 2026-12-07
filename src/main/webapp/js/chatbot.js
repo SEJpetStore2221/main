@@ -21,6 +21,9 @@
  * 후기/가격 질문 대상이 되도록 현재 보고 있는 상품 페이지의 productId 를 함께 보낸다.
  * 가격/남은 수량 질문이면 품목마다 [장바구니 담기] 버튼을 그리고, 누르면 POST /chatbot/cart 로 실제 장바구니(세션)에 담는다.
  *
+ * 후기 질문이면 후기를 상자로 최대 3개 그리고(긴 내용은 몇 줄 뒤 "…"로 줄임), 더 있으면 [후기 더 보기] 버튼(상품 페이지 링크)을 그린다.
+ * 답이 오면 사용자가 한 질문이 대화창 맨 위에 오도록 스크롤해서, 긴 답도 처음부터 읽을 수 있게 한다.
+ *
  * 열림 여부/대화 내용은 sessionStorage 에 저장한다.
  * → 추천 상품 링크로 페이지가 바뀌어도 챗봇이 열린 채로 대화가 이어진다. 브라우저 탭을 닫으면 지워진다.
  *
@@ -59,6 +62,7 @@
     addToCart: '장바구니 담기',
     cartLink: '장바구니 보기 →',
     cartFailed: '장바구니에 담지 못했어요. 잠시 후 다시 시도해 주세요.',
+    starLabel: '별점 ',
     noReply: '응답을 받지 못했어요. 잠시 후 다시 시도해 주세요.',
     tooMany: '질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.',
     offline: '서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 질문해 주세요.',
@@ -267,6 +271,32 @@
       container.appendChild(row);
     }
 
+    /** 후기 상자들. 작성자는 서버가 보내지 않는다. 내용은 textContent 로만 넣는다 (후기 속 HTML 이 실행되지 않게). */
+    function renderReviews(msg, reviews) {
+      var box = el('div', 'cb-reviews');
+      for (var i = 0; i < reviews.length; i++) {
+        var r = reviews[i];
+        if (!r || typeof r.content !== 'string') {
+          continue;
+        }
+        var star = Math.max(0, Math.min(5, parseInt(r.star, 10) || 0));
+        var card = el('div', 'cb-review');
+        var head = el('div', 'cb-review-head');
+        var stars = el('span', 'cb-review-star', new Array(star + 1).join('★') + new Array(6 - star).join('☆'));
+        stars.setAttribute('aria-label', MESSAGES.starLabel + star);
+        head.appendChild(stars);
+        head.appendChild(el('span', 'cb-review-meta',
+          (r.productName ? ' ' + r.productName : '') + (r.date ? ' · ' + r.date : '')));
+        card.appendChild(head);
+        card.appendChild(el('div', 'cb-review-content', r.content));
+        box.appendChild(card);
+      }
+      if (box.childNodes.length) {
+        msg.appendChild(box);
+        setClass(msg, 'cb-has-reviews', true);
+      }
+    }
+
     /** 답변 아래 링크. "/..." 는 이 사이트 주소, 그 밖에는 https 외부 주소(출처)만 새 탭으로 연다. 다른 형식(javascript: 등)은 그리지 않는다. */
     function renderLinks(msg, links) {
       var box = null;
@@ -285,7 +315,10 @@
           box = el('div', 'cb-links');
           msg.appendChild(box);
         }
-        var a = el('a', /^https:/i.test(href) ? 'cb-link cb-source' : 'cb-link', l.label);
+        // 후기 답변의 사이트 안 링크([후기 더 보기], [내 페이지로 가기])는 버튼 모양으로
+        var className = /^https:/i.test(href) ? 'cb-link cb-source'
+          : msg.classList.contains('cb-has-reviews') ? 'cb-link cb-more' : 'cb-link';
+        var a = el('a', className, l.label);
         a.href = href;
         if (/^https:/i.test(href)) {
           a.target = '_blank';
@@ -316,7 +349,7 @@
       }
     }
 
-    /** 화면에만 그린다 (인사말, 저장된 대화 복원용). m = {role, text, products, items, links, actions, cartLink} */
+    /** 화면에만 그린다 (인사말, 저장된 대화 복원용). m = {role, text, products, items, reviews, links, actions, cartLink} */
     function renderMessage(m) {
       var msg = el('div', 'cb-msg ' + m.role, m.text);
       var products = m.products;
@@ -337,6 +370,9 @@
         }
         msg.appendChild(items);
       }
+      if (m.reviews && m.reviews.length) {
+        renderReviews(msg, m.reviews);
+      }
       if (m.links && m.links.length) {
         renderLinks(msg, m.links);
       }
@@ -350,29 +386,46 @@
         msg.appendChild(cart);
       }
       list.appendChild(msg);
+      if (m.role === 'user') {
+        lastQuestion = msg;
+      }
       scrollToBottom();
+      return msg;
     }
 
     /** 화면에 그리고 대화 기록에도 저장한다. */
     function addMessage(m) {
-      renderMessage(m);
+      var msg = renderMessage(m);
       state.history.push({ role: m.role, text: m.text, products: m.products || null, items: m.items || null,
-        links: m.links || null, actions: m.actions || null, cartLink: m.cartLink === true });
+        reviews: m.reviews || null, links: m.links || null, actions: m.actions || null, cartLink: m.cartLink === true });
       if (state.history.length > MAX_HISTORY) {
         state.history.splice(0, state.history.length - MAX_HISTORY);
       }
       saveState();
+      return msg;
     }
 
     function handleReply(ok, data) {
       var text = data && data.reply ? data.reply : MESSAGES.noReply;
       addMessage({ role: ok ? 'bot' : 'error', text: text, products: ok && data ? data.products : null,
-        items: ok && data ? data.items : null, links: ok && data ? data.links : null,
-        actions: ok && data ? data.actions : null });
+        items: ok && data ? data.items : null, reviews: ok && data ? data.reviews : null,
+        links: ok && data ? data.links : null, actions: ok && data ? data.actions : null });
     }
+
+    /** 가장 최근에 한 질문 (답이 오면 이 질문이 맨 위에 오도록 스크롤). */
+    var lastQuestion = null;
 
     function scrollToBottom() {
       list.scrollTop = list.scrollHeight;
+    }
+
+    /** 질문이 대화창 맨 위에 오도록 스크롤한다. 답이 짧으면 끝까지만 내려간다. */
+    function scrollToQuestion() {
+      if (!lastQuestion) {
+        scrollToBottom();
+        return;
+      }
+      list.scrollTop = Math.max(0, lastQuestion.offsetTop - 8); // .cb-messages 가 position: relative 라 offsetTop 은 목록 기준
     }
 
     /** 질문 하나를 보낸다 (입력창, 답변 아래 버튼 공용). 답을 기다리는 동안에는 새 질문을 받지 않는다. */
@@ -384,6 +437,7 @@
       send.disabled = true;
       request('POST', '/chatbot/chat', { message: text, productId: currentProductId() }, function (ok, data) {
         handleReply(ok, data);
+        scrollToQuestion();
         send.disabled = false;
         input.focus();
       });
@@ -409,7 +463,7 @@
       state.open = open;
       saveState();
       if (open) {
-        scrollToBottom();
+        scrollToQuestion();
       }
     }
 

@@ -59,43 +59,94 @@ public class ChatbotService {
   static final List<String> BUY_WORDS = List.of("사고싶", "살래", "사려고", "사려면", "사면", "살까", "구매", "입양", "분양", "데려오", "데려올");
 
   public ChatReply answer(String question) {
+    return answer(question, null);
+  }
+
+  /**
+   * @param currentProductId
+   *          사용자가 보고 있는 상품 페이지 (없으면 null). "이거 살까 말까 고민돼"처럼 가리키는 말이 있고 다른 동물 이름이 없으면 이 상품으로 답한다.
+   */
+  public ChatReply answer(String question, String currentProductId) {
     if (question == null || question.isBlank()) {
       return new ChatReply("ok", ChatbotMessages.EMPTY_QUESTION, null);
     }
-    // 1) "푸들 알려줘"처럼 동물 이름이 있으면 그 상품 (API 호출 없음)
+    // 1) "푸들 알려줘"처럼 동물 이름이 있으면 그 상품 (API 호출 없음). 없고 "이거", "얘"면 보고 있는 상품
     List<ProductMatch> named = findNamedProducts(question);
+    boolean current = false;
+    if (named.isEmpty() && currentProductId != null && refersToCurrentProduct(question)) {
+      named = productMatches(List.of(currentProductId));
+      current = !named.isEmpty();
+    }
     // 2) "새 사고 싶어"처럼 동물 종류만 있으면 그 종류의 상품 (한 글자 "새"는 임베딩 검색이 못 찾는다)
     List<String> categories = named.isEmpty() ? KoreanProductNames.findMentionedCategories(question) : List.of();
     List<ProductMatch> byCategory = categories.isEmpty() ? List.of() : findCategoryProducts(question, categories);
     // 3) 그 밖에는 임베딩 검색
     List<ProductMatch> matches = !named.isEmpty() ? named
         : !byCategory.isEmpty() ? byCategory : findRelatedProducts(question);
-    if (matches.isEmpty()) {
-      // 관련 동물이 없는 질문 (대부분 동물과 관계없는 질문) → 동물 질문을 하도록 안내
-      return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
+    // 4) 검색에도 안 걸리면("혼자 사는 직장인인데 키우기 쉬운 거", "햄스터 있어요?") 상품 전체를 Claude 에게 넘겨 동물 질문인지부터 판단하게 한다
+    boolean allProducts = matches.isEmpty();
+    if (allProducts) {
+      if (answerWriter == null || !answerWriter.isAvailable()) {
+        return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
+      }
+      matches = productMatches(null);
     }
     // 답변 문장은 Claude 가 찾은 상품 정보만 근거로 쓴다. 쓸 수 없으면 정해진 문구
-    String template = !named.isEmpty() ? ChatbotMessages.NAMED_PRODUCTS : !byCategory.isEmpty()
-        ? ChatbotMessages.categoryProducts(categoryLabels(categories)) : ChatbotMessages.PRODUCTS_FOUND;
+    String template = allProducts ? ChatbotMessages.OFF_TOPIC
+        : !named.isEmpty() ? ChatbotMessages.NAMED_PRODUCTS : !byCategory.isEmpty()
+            ? ChatbotMessages.categoryProducts(categoryLabels(categories)) : ChatbotMessages.PRODUCTS_FOUND;
     String reply = answerWriter == null ? template : answerWriter
-        .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches))).orElse(template);
+        .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches), current)).orElse(template);
     // 동물과 관계없는 질문이면 상품 대신 동물 질문을 하도록 안내한다
-    if (ClaudeAnswerWriter.isOffTopic(reply)) {
+    if (ClaudeAnswerWriter.isOffTopic(reply) || reply.equals(ChatbotMessages.OFF_TOPIC)) {
       return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
+    }
+    // 동물을 해치거나 불법인 질문: 상품 링크나 "키우는 법도 알려드릴까요?" 버튼을 붙이지 않는다
+    if (ClaudeAnswerWriter.isSafety(reply)) {
+      return SupportAnswers.safety(reply);
     }
     // 검색에 함께 걸렸지만 답변에서 소개하지 않은 상품은 링크/버튼에서 뺀다 (예: "물에 사는 동물"에 섞인 푸들)
     if (named.isEmpty() && !reply.equals(template)) {
       List<ProductMatch> mentioned = mentionedIn(reply, matches);
-      if (!mentioned.isEmpty()) {
-        matches = mentioned;
+      // 상품 전체를 넘긴 경우와 "준비된 정보가 없어요"로 답한 경우에는 소개한 상품이 없으면 링크도 붙이지 않는다
+      if (!mentioned.isEmpty() || allProducts || reply.contains(ClaudeAnswerWriter.NO_INFO)) {
+        matches = mentioned.size() > TOP_K ? mentioned.subList(0, TOP_K) : mentioned;
       }
+    } else if (reply.startsWith(ClaudeAnswerWriter.NO_INFO) && mentionedIn(reply, matches).isEmpty()) {
+      // "푸들 2마리 이름 추천해줘"처럼 답할 정보가 없으면 정보 버튼을 붙이지 않는다 (상품 링크만)
+      return new ChatReply("ok", reply, matches);
     }
-    boolean wantsToBuy = containsAny(question, BUY_WORDS);
+    if (matches.isEmpty()) {
+      return new ChatReply("ok", reply, null);
+    }
+    boolean wantsToBuy = wantsToBuy(question);
     List<ChatAction> actions = wantsToBuy ? priceActions(matches) : PetCareGuide.infoActions(idsOf(matches));
     if (!actions.isEmpty()) {
       reply += "\n" + (wantsToBuy ? ChatbotMessages.ASK_PRICE : ChatbotMessages.ASK_INFO);
     }
     return new ChatReply("ok", reply, matches).withActions(actions);
+  }
+
+  /** 살 마음이 있는 질문인지. "몇 살까지 살아?"의 "살까"는 나이를 묻는 말이라 빼고 본다. */
+  static boolean wantsToBuy(String question) {
+    String normalized = question.replaceAll("\\s+", "").replace("몇살", "").replace("살까지", "");
+    return containsAny(normalized, BUY_WORDS);
+  }
+
+  /** 상품 ID 들의 검색 결과 형식 (null 이면 상품 전체). DB 에 없는 ID 는 뺀다. */
+  private List<ProductMatch> productMatches(List<String> productIds) {
+    List<ProductMatch> matches = new ArrayList<>();
+    for (Product product : productEmbeddingMapper.getAllProducts()) {
+      if (productIds == null || productIds.contains(product.getProductId())) {
+        ProductMatch match = new ProductMatch();
+        match.setProductId(product.getProductId());
+        match.setCategoryId(product.getCategoryId());
+        match.setName(product.getName());
+        match.setSimilarity(1.0);
+        matches.add(match);
+      }
+    }
+    return matches;
   }
 
   /** 상품마다 [OO 가격·재고 보기] 버튼 (최대 3개). 누르면 가격/남은 수량과 [장바구니 담기] 버튼이 나온다. */
@@ -200,12 +251,13 @@ public class ChatbotService {
   }
 
   /** Claude 에게 넘길 [참고 정보]: 찾은 상품의 이름, 분류, 설명, 특징/키우는 법 요약. */
-  private String productReference(List<String> productIds) {
+  private String productReference(List<String> productIds, boolean current) {
     Map<String, Product> products = new LinkedHashMap<>();
     for (Product product : productEmbeddingMapper.getAllProducts()) {
       products.put(product.getProductId(), product);
     }
-    StringBuilder reference = new StringBuilder("이 가게에서 질문과 관련 있다고 찾은 상품 (관련도 순):");
+    StringBuilder reference = new StringBuilder(
+        current ? "질문의 '이거', '얘'가 가리키는 상품 (답에서는 '이 불독'처럼 상품 이름으로 부른다):" : "이 가게에서 질문과 관련 있다고 찾은 상품 (관련도 순):");
     for (String productId : productIds) {
       Product product = products.get(productId);
       if (product == null) {
@@ -222,12 +274,38 @@ public class ChatbotService {
       if (!description.isEmpty()) {
         reference.append(" / 상품 설명: ").append(description);
       }
+      String priceRange = priceRange(productId);
+      if (priceRange != null) {
+        reference.append(" / 가격대: ").append(priceRange);
+      }
       PetCareGuide.Entry entry = PetCareGuide.of(productId);
       if (entry != null) {
         reference.append(" / 특징: ").append(entry.traits).append(" / 키우는 법: ").append(entry.care);
       }
     }
     return reference.toString();
+  }
+
+  /** 품목들의 가격대 ("$18.50" 또는 "$18.50 ~ $22.00"). 품목이 없으면 null. */
+  private String priceRange(String productId) {
+    if (itemMapper == null) {
+      return null;
+    }
+    java.math.BigDecimal min = null;
+    java.math.BigDecimal max = null;
+    for (Item item : itemMapper.getItemListByProduct(productId)) {
+      java.math.BigDecimal price = item.getListPrice();
+      if (price == null) {
+        continue;
+      }
+      min = min == null || price.compareTo(min) < 0 ? price : min;
+      max = max == null || price.compareTo(max) > 0 ? price : max;
+    }
+    if (min == null) {
+      return null;
+    }
+    return min.compareTo(max) == 0 ? ChatbotMessages.price(min)
+        : ChatbotMessages.price(min) + " ~ " + ChatbotMessages.price(max);
   }
 
   /** 질문에 이름이 나온 상품 (한국어/영어, API 호출 없음). */

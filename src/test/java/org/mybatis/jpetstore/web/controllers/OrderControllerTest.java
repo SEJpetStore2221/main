@@ -42,6 +42,7 @@ import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.service.OrderService;
 import org.mybatis.jpetstore.service.QuizService;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
@@ -267,7 +268,7 @@ class OrderControllerTest {
     Model model = new ExtendedModelMap();
     when(session.getAttribute("accountBean")).thenReturn(null);
 
-    String view = orderController.viewOrder(1, session, model);
+    String view = orderController.viewOrder(1, session, model, new MockHttpServletResponse());
 
     assertThat(view).isEqualTo("redirect:/account");
   }
@@ -288,7 +289,7 @@ class OrderControllerTest {
     order.setUsername("j2ee");
     when(orderService.getOrder(1)).thenReturn(order);
 
-    String view = orderController.viewOrder(1, session, model);
+    String view = orderController.viewOrder(1, session, model, new MockHttpServletResponse());
 
     assertThat(view).isEqualTo("order/ViewOrder");
     assertThat(model.asMap()).containsEntry("order", order);
@@ -310,10 +311,33 @@ class OrderControllerTest {
     order.setUsername("someoneelse");
     when(orderService.getOrder(1)).thenReturn(order);
 
-    String view = orderController.viewOrder(1, session, model);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    String view = orderController.viewOrder(1, session, model, response);
 
     assertThat(view).isEqualTo("common/Error");
-    assertThat(model.asMap()).containsEntry("message", "You may only view your own orders.");
+    assertThat(response.getStatus()).isEqualTo(404);
+    assertThat(model.asMap()).containsEntry("message", OrderController.ORDER_NOT_FOUND_MESSAGE);
+  }
+
+  /**
+   * 없는 주문번호는 500 대신 404 와 남의 주문과 같은 문구를 돌려준다.
+   */
+  @Test
+  void viewOrderWithUnknownOrderIdReturnsNotFound() {
+    HttpSession session = mock(HttpSession.class);
+    Model model = new ExtendedModelMap();
+    org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
+    account.setUsername("j2ee");
+    AccountController.AccountSession accountSession = new AccountController.AccountSession(account, List.of(), true);
+    when(session.getAttribute("accountBean")).thenReturn(accountSession);
+    when(orderService.getOrder(999999)).thenReturn(null);
+
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    String view = orderController.viewOrder(999999, session, model, response);
+
+    assertThat(view).isEqualTo("common/Error");
+    assertThat(response.getStatus()).isEqualTo(404);
+    assertThat(model.asMap()).containsEntry("message", OrderController.ORDER_NOT_FOUND_MESSAGE);
   }
 
   /**
