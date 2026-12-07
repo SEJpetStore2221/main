@@ -104,6 +104,7 @@
         </table>
 
         <form method="post" action="${pageContext.request.contextPath}/order/new">
+        <input type="hidden" name="csrf" value="${sessionScope.orderCsrf}" />
             <input type="hidden" name="confirmed" value="true" />
             <input type="submit" class="Button" value="Confirm" />
         </form>

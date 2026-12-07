@@ -27,6 +27,7 @@
         </p>
     </c:if>
     <form method="post" action="${pageContext.request.contextPath}/order/new">
+        <input type="hidden" name="csrf" value="${sessionScope.orderCsrf}" />
 
         <table>
             <tr>

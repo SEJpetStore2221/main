@@ -35,6 +35,10 @@
                 <constructor-arg ref="adminAccessService"/>
             </bean>
         </mvc:interceptor>
+        <mvc:interceptor>
+            <mvc:mapping path="/order/**"/>
+            <bean class="org.mybatis.jpetstore.web.configuration.OrderRequestInterceptor"/>
+        </mvc:interceptor>
     </mvc:interceptors>
 
     <context:component-scan base-package="org.mybatis.jpetstore.web.controllers" />

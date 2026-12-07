@@ -150,8 +150,7 @@ public class QuizService {
 
   public void validateForCheckout(java.util.Set<String> products, List<QuizResult> results) {
     if (products.isEmpty() || results.isEmpty())
-      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
-          "구매 전 퀴즈를 다시 풀어 주세요.");
+      throw new InvalidCheckoutQuizException("구매 전 퀴즈를 다시 풀어 주세요.");
     java.util.Set<Integer> seen = new java.util.HashSet<>();
     if (!products.equals(results.stream().map(QuizResult::getProductId).collect(java.util.stream.Collectors.toSet())))
       throw invalidQuiz();
@@ -184,9 +183,8 @@ public class QuizService {
     }
   }
 
-  private org.springframework.web.server.ResponseStatusException invalidQuiz() {
-    return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
-        "상품 또는 퀴즈 검수 결과가 변경되었습니다. 구매 전 퀴즈를 다시 풀어 주세요.");
+  private InvalidCheckoutQuizException invalidQuiz() {
+    return new InvalidCheckoutQuizException("상품 또는 퀴즈 검수 결과가 변경되었습니다. 구매 전 퀴즈를 다시 풀어 주세요.");
   }
 
 }
