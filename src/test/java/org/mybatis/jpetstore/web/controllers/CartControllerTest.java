@@ -90,9 +90,10 @@ class CartControllerTest {
 
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
     item.setProduct(new org.mybatis.jpetstore.domain.Product());
     item.setListPrice(new java.math.BigDecimal("10.00"));
-    when(catalogService.isItemInStock("EST-1")).thenReturn(true);
+
     when(catalogService.getItem("EST-1")).thenReturn(item);
 
     String view = cartController.addItemToCart("EST-1", session, model);
@@ -114,6 +115,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
     item.setProduct(new org.mybatis.jpetstore.domain.Product());
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
@@ -152,6 +154,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
 
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
@@ -193,11 +196,14 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
 
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
     when(session.getAttribute("cart")).thenReturn(cart);
     when(request.getParameter("EST-1")).thenReturn("3");
+    item.setProduct(new org.mybatis.jpetstore.domain.Product());
+    when(catalogService.getItem("EST-1")).thenReturn(item);
 
     String view = cartController.updateCartQuantities(request, session, model);
 
@@ -218,6 +224,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
 
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
@@ -228,6 +235,7 @@ class CartControllerTest {
 
     assertThat(view).isEqualTo("cart/Cart");
     assertThat(cart.getCartItemList()).isEmpty();
+    assertThat(cart.containsItemId("EST-1")).isFalse();
   }
 
   /**
@@ -242,6 +250,7 @@ class CartControllerTest {
     Cart cart = new Cart();
     Item item = new Item();
     item.setItemId("EST-1");
+    item.setQuantity(10);
 
     item.setListPrice(new java.math.BigDecimal("10.00"));
     cart.addItem(item, true);
@@ -285,5 +294,63 @@ class CartControllerTest {
     assertThat(model.asMap().get("cart")).isInstanceOf(Cart.class);
     org.mockito.Mockito.verify(session).setAttribute(org.mockito.ArgumentMatchers.eq("cart"),
         org.mockito.ArgumentMatchers.any(Cart.class));
+  }
+
+  @Test
+  void soldOutUpdateRemovesItem() {
+    checkStock(0);
+  }
+
+  @Test
+  void reducedStockClampsQuantity() {
+    checkStock(2);
+  }
+
+  @Test
+  void stockLimitClampsLargeInput() {
+    checkStock(3);
+  }
+
+  private void checkStock(int stock) {
+    org.springframework.mock.web.MockHttpSession session = new org.springframework.mock.web.MockHttpSession();
+    org.springframework.mock.web.MockHttpServletRequest request = new org.springframework.mock.web.MockHttpServletRequest();
+    Item cached = new Item();
+    cached.setItemId("EST-1");
+    cached.setListPrice(java.math.BigDecimal.TEN);
+    Cart cart = new Cart();
+    cart.addItem(cached, true);
+    session.setAttribute("cart", cart);
+    Item current = new Item();
+    current.setQuantity(stock);
+    current.setProduct(new org.mybatis.jpetstore.domain.Product());
+    when(catalogService.getItem("EST-1")).thenReturn(current);
+    request.setParameter("EST-1", "999999999");
+    Model model = new ExtendedModelMap();
+    assertThat(cartController.updateCartQuantities(request, session, model)).isEqualTo("cart/Cart");
+    assertThat(model.asMap()).containsKey("message");
+    if (stock == 0) {
+      assertThat(cart.containsItemId("EST-1")).isFalse();
+      cart.addItem(cached, true);
+      assertThat(cart.getCartItemList()).hasSize(1);
+      assertThat(cart.getCartItemList().get(0).getQuantity()).isEqualTo(1);
+    } else {
+      assertThat(cart.getCartItemList().get(0).getQuantity()).isEqualTo(stock);
+    }
+  }
+
+  @Test
+  void repeatedAddCannotBypassStockLimit() {
+    org.springframework.mock.web.MockHttpSession session = new org.springframework.mock.web.MockHttpSession();
+    Item item = new Item();
+    item.setItemId("EST-1");
+    item.setQuantity(1);
+    item.setListPrice(java.math.BigDecimal.TEN);
+    item.setProduct(new org.mybatis.jpetstore.domain.Product());
+    when(catalogService.getItem("EST-1")).thenReturn(item);
+    cartController.addItemToCart("EST-1", session, new ExtendedModelMap());
+    ExtendedModelMap model = new ExtendedModelMap();
+    cartController.addItemToCart("EST-1", session, model);
+    assertThat(((Cart) session.getAttribute("cart")).getCartItemList().get(0).getQuantity()).isEqualTo(1);
+    assertThat(model).containsKey("message");
   }
 }

@@ -15,7 +15,7 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
-import java.util.Iterator;
+import java.util.ArrayList;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
@@ -104,11 +104,17 @@ public class CartController {
       return ERROR_VIEW;
     }
     Cart cart = getCart(session);
+    int inCart = cart.getCartItemList().stream().filter(line -> workingItemId.equals(line.getItem().getItemId()))
+        .mapToInt(CartItem::getQuantity).findFirst().orElse(0);
+    if (current.getQuantity() <= inCart) {
+      model.addAttribute("message", "현재 재고(" + current.getQuantity() + "개)를 초과해 담을 수 없습니다.");
+      model.addAttribute("cart", cart);
+      return "cart/Cart";
+    }
     if (cart.containsItemId(workingItemId)) {
       cart.incrementQuantityByItemId(workingItemId);
     } else {
-      boolean isInStock = catalogService.isItemInStock(workingItemId);
-      cart.addItem(current, isInStock);
+      cart.addItem(current, true);
     }
     model.addAttribute("cart", cart);
     return "cart/Cart";
@@ -158,15 +164,26 @@ public class CartController {
   @PostMapping("/update")
   public String updateCartQuantities(HttpServletRequest request, HttpSession session, Model model) {
     Cart cart = getCart(session);
-    Iterator<CartItem> cartItems = cart.getAllCartItems();
-    while (cartItems.hasNext()) {
-      CartItem cartItem = cartItems.next();
+    for (CartItem cartItem : new ArrayList<>(cart.getCartItemList())) {
       String itemId = cartItem.getItem().getItemId();
       try {
         int quantity = Integer.parseInt(request.getParameter(itemId));
-        cart.setQuantityByItemId(itemId, quantity);
         if (quantity < 1) {
-          cartItems.remove();
+          cart.removeItemById(itemId);
+          continue;
+        }
+        Item current = catalogService.getItem(itemId);
+        int available = current == null || current.getProduct() == null || !current.getProduct().isActive() ? 0
+            : Math.max(0, current.getQuantity());
+        if (quantity > available) {
+          quantity = available;
+          model.addAttribute("message", "현재 재고를 초과한 수량은 재고 수만큼 조정했습니다. 품절·판매 중지 상품은 제외했습니다.");
+        }
+        if (quantity == 0) {
+          cart.removeItemById(itemId);
+        } else {
+          cart.setQuantityByItemId(itemId, quantity);
+          cartItem.setInStock(true);
         }
       } catch (NumberFormatException e) {
         // ignore invalid numeric input on purpose

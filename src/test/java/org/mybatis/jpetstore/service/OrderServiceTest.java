@@ -207,4 +207,9 @@ class OrderServiceTest {
     verify(itemMapper).updateInventoryQuantity(expectedItemParam);
   }
 
+  @Test
+  void missingOrderReturnsNullWithoutLoadingItems() {
+    assertThat(orderService.getOrder(99999999)).isNull();
+    org.mockito.Mockito.verifyNoInteractions(itemMapper, lineItemMapper);
+  }
 }
