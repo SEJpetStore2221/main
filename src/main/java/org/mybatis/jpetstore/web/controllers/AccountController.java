@@ -113,7 +113,7 @@ public class AccountController {
     // a buyer sent here from the quiz goes back to it
     Object next = session.getAttribute(AFTER_SIGNON);
     session.removeAttribute(AFTER_SIGNON);
-    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/catalog";
+    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/";
   }
 
   /**
@@ -127,7 +127,7 @@ public class AccountController {
   @GetMapping("/signoff")
   public String signoff(HttpSession session) {
     session.invalidate();
-    return "redirect:/catalog";
+    return "redirect:/";
   }
 
   /**
@@ -157,7 +157,7 @@ public class AccountController {
   @PostMapping("/new")
   public String newAccount(@ModelAttribute Account account) {
     accountService.insertAccount(account);
-    return "redirect:/catalog";
+    return "redirect:/";
   }
 
   /**

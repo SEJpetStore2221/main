@@ -34,6 +34,19 @@
     ORDER BY CREATEDAT DESC
   </select>
 
+  <select id="getReviewListByUser" resultType="Review">
+    SELECT
+      REVIEWID,
+      PRODUCTID,
+      USERID,
+      STAR,
+      CONTENT,
+      CREATEDAT
+    FROM REVIEW
+    WHERE USERID = #{value}
+    ORDER BY CREATEDAT DESC
+  </select>
+
   <select id="getAverageStarByProduct" resultType="Double">
     SELECT AVG(STAR)
     FROM REVIEW

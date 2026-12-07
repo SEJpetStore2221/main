@@ -42,7 +42,7 @@
     <div id="Header">
 
         <div id="Logo">
-            <div id="LogoContent"><a href="${pageContext.request.contextPath}/catalog"><img src="${pageContext.request.contextPath}/images/logo-topbar.gif" /></a></div>
+            <div id="LogoContent"><a href="${pageContext.request.contextPath}/"><img src="${pageContext.request.contextPath}/images/logo-topbar.gif" /></a></div>
         </div>
 
         <div id="Menu">

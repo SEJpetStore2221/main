@@ -53,6 +53,9 @@ public class OrderController {
   private static final String VIEW_ORDER_VIEW = "order/ViewOrder";
   /** The list orders view. */
   private static final String LIST_ORDERS_VIEW = "order/ListOrders";
+  /** 없거나 남의 주문일 때 보여줄 문구. */
+  static final String ORDER_NOT_FOUND_MESSAGE = "주문을 찾을 수 없습니다.";
+
   /** The error view. */
   private static final String ERROR_VIEW = "common/Error";
 
@@ -251,6 +254,8 @@ public class OrderController {
    *          the session
    * @param model
    *          the model
+   * @param response
+   *          the response (없거나 남의 주문이면 404)
    *
    * @return the string
    */
@@ -263,19 +268,14 @@ public class OrderController {
       return "redirect:/account";
     }
     Order order = orderService.getOrder(orderId);
-    if (order == null) {
-      response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-      model.addAttribute("message", "주문을 찾을 수 없습니다.");
-      return ERROR_VIEW;
-    }
-    if (accountSession.getAccount().getUsername().equals(order.getUsername())) {
+    if (order != null && accountSession.getAccount().getUsername().equals(order.getUsername())) {
       model.addAttribute("order", order);
       return VIEW_ORDER_VIEW;
-    } else {
-      response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-      model.addAttribute("message", "You may only view your own orders.");
-      return ERROR_VIEW;
     }
+    // 없는 주문과 남의 주문을 같은 답으로 돌려준다: 주문번호를 바꿔 가며 다른 사람의 주문이 있는지 알아낼 수 없게 한다
+    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+    model.addAttribute("message", ORDER_NOT_FOUND_MESSAGE);
+    return ERROR_VIEW;
   }
 
 }

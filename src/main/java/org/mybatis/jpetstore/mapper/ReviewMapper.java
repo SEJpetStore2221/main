@@ -27,6 +27,9 @@ public interface ReviewMapper {
 
   List<Review> getReviewListByProduct(String productId);
 
+  /** 한 회원이 쓴 후기 (최신순). 챗봇의 "내 리뷰" 질문에서 로그인한 본인 것만 조회한다. */
+  List<Review> getReviewListByUser(String userId);
+
   Double getAverageStarByProduct(String productId);
 
   Review getReview(int reviewId);

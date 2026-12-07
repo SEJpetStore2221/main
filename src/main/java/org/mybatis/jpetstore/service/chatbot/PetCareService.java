@@ -51,7 +51,7 @@ public class PetCareService {
     TOPIC_KEYWORDS.put(Topic.CARE,
         List.of("키우", "키울", "기르", "사육", "돌보", "돌봄", "관리", "환경", "수조", "어항", "케이지", "산책", "운동", "미용", "빗질", "care"));
     TOPIC_KEYWORDS.put(Topic.FOOD, List.of("먹이", "사료", "밥", "먹", "식단", "간식", "영양", "food", "diet", "eat"));
-    TOPIC_KEYWORDS.put(Topic.TRAITS, List.of("특징", "성격", "습성", "수명", "크기", "성질", "어떤동물", "어떤애"));
+    TOPIC_KEYWORDS.put(Topic.TRAITS, List.of("특징", "성격", "습성", "수명", "몇살", "오래살", "얼마나살", "크기", "성질", "어떤동물", "어떤애"));
     TOPIC_KEYWORDS.put(Topic.HEALTH, List.of("병", "질환", "유전", "건강", "아프", "걸리", "증상", "disease", "health"));
   }
 
@@ -143,6 +143,10 @@ public class PetCareService {
     if (ClaudeAnswerWriter.isOffTopic(answer)) {
       // 동물 이름이 나온 질문이라 보통 일어나지 않지만, Claude 가 관계없다고 보면 정리한 정보를 그대로 보여준다
       answer = reply.toString();
+    }
+    // 동물을 해치거나 불법인 질문 ("강아지 수면제 먹이면 조용해져?"): 상품 링크, 출처, 안내 문구 없이 답만
+    if (ClaudeAnswerWriter.isSafety(answer)) {
+      return SupportAnswers.safety(answer);
     }
     return new ChatReply("ok", answer + "\n\n" + ChatbotMessages.CARE_DISCLAIMER, productLinks, null, sources);
   }

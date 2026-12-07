@@ -99,7 +99,7 @@ class AccountControllerTest {
 
     String view = accountController.signon("j2ee", "j2ee", session, model, mock(HttpServletRequest.class));
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
   }
 
   /**
@@ -123,7 +123,7 @@ class AccountControllerTest {
 
     String view = accountController.signoff(session);
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
     verify(session, times(1)).invalidate();
   }
 
@@ -159,7 +159,7 @@ class AccountControllerTest {
 
     String view = accountController.newAccount(account);
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
   }
 
   /**
@@ -237,7 +237,7 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
     when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
     assertThat(session.getId()).isNotEqualTo(before);
     assertThat(session.getAttribute("cartBean")).isSameAs(cart);
     assertThat(((AccountController.AccountSession) session.getAttribute("accountBean")).isAuthenticated()).isTrue();
@@ -260,7 +260,7 @@ class AccountControllerTest {
     assertThat(session.getAttribute(AccountController.AFTER_SIGNON)).isNull();
     // the next sign-in goes to the catalog as usual
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
   }
 
   @Test
@@ -274,7 +274,7 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
 
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
   }
 
   @Test

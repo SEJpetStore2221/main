@@ -38,6 +38,20 @@ public class ReviewService {
     return reviewMapper.getReviewListByProduct(productId);
   }
 
+  /** 로그인한 본인이 쓴 후기 (최신순). 다른 회원의 후기를 회원별로 찾는 데 쓰지 않는다. */
+  public List<Review> getReviewListByUser(String userId) {
+    return reviewMapper.getReviewListByUser(userId);
+  }
+
+  /** 회원이 구매한 동물의 상품 ID (중복 없이). */
+  public List<String> getPurchasedProductIds(String userId) {
+    java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+    for (PurchasedAnimal animal : quizService.getPurchasedAnimalList(userId)) {
+      ids.add(animal.getProductId());
+    }
+    return new java.util.ArrayList<>(ids);
+  }
+
   public Double getAverageStarByProduct(String productId) {
     return reviewMapper.getAverageStarByProduct(productId);
   }

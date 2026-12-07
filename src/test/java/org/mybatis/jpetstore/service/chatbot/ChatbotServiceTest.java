@@ -282,4 +282,71 @@ class ChatbotServiceTest {
     assertThat(KoreanProductNames.findMentioned("고양이 가격", names)).isEmpty();
   }
 
+  @Test
+  void unmatchedQuestionLetsClaudeChooseFromAllProducts() {
+    Product bulldog = product("K9-BD-01", "DOGS", "Bulldog", "dog");
+    Product goldfish = product("FI-FW-02", "FISH", "Goldfish", "fish");
+    when(mapper.getAllProducts()).thenReturn(List.of(bulldog, goldfish));
+    when(mapper.getEmbeddedContents())
+        .thenReturn(List.of(Map.of("productId", "K9-BD-01", "content", ChatbotService.toDocument(bulldog)),
+            Map.of("productId", "FI-FW-02", "content", ChatbotService.toDocument(goldfish))));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
+    when(mapper.findNearestProducts(anyString(), anyInt())).thenReturn(List.of(match("FI-FW-02", 0.2)));
+    when(answerWriter.isAvailable()).thenReturn(true);
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("햄스터 있어요?"),
+        org.mockito.ArgumentMatchers
+            .argThat(reference -> reference.contains("Bulldog") && reference.contains("Goldfish"))))
+                .thenReturn(java.util.Optional.of("그 동물은 이 가게에 없어요. 대신 키우기 쉬운 금붕어가 있어요."));
+
+    ChatReply reply = service.answer("햄스터 있어요?");
+
+    assertThat(reply.getReply()).startsWith("그 동물은 이 가게에 없어요.");
+    // 답에서 소개한 금붕어만 링크로 붙는다
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("FI-FW-02");
+  }
+
+  @Test
+  void unmatchedQuestionWithoutClaudeIsOffTopic() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-BD-01", "DOGS", "Bulldog", "dog")));
+    when(mapper.getEmbeddedContents()).thenReturn(List.of(Map.of("productId", "K9-BD-01", "content",
+        ChatbotService.toDocument(product("K9-BD-01", "DOGS", "Bulldog", "dog")))));
+    when(embeddingClient.embed(any(), eq(EmbeddingClient.InputType.QUERY))).thenReturn(List.of(new float[] { 1f }));
+    when(answerWriter.isAvailable()).thenReturn(false);
+
+    assertThat(service.answer("혼자 사는 직장인인데 키우기 쉬운 거").getReply()).isEqualTo(ChatbotMessages.OFF_TOPIC);
+  }
+
+  @Test
+  void currentProductIsUsedWhenQuestionPointsAtIt() {
+    when(mapper.getAllProducts()).thenReturn(
+        List.of(product("K9-BD-01", "DOGS", "Bulldog", "dog"), product("K9-PO-02", "DOGS", "Poodle", "dog")));
+
+    ChatReply reply = service.answer("이거 살까 말까 고민돼", "K9-BD-01");
+
+    verify(embeddingClient, never()).embed(any(), any());
+    assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-BD-01");
+    assertThat(reply.getActions()).extracting(ChatAction::getMessage).containsExactly("불독 가격 얼마야?");
+  }
+
+  @Test
+  void referenceHasPriceRangeAndDangerousAnswerDropsLinks() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-PO-02", "DOGS", "Poodle", "dog")));
+    org.mybatis.jpetstore.domain.Item small = new org.mybatis.jpetstore.domain.Item();
+    small.setListPrice(new java.math.BigDecimal("18.50"));
+    org.mybatis.jpetstore.domain.Item large = new org.mybatis.jpetstore.domain.Item();
+    large.setListPrice(new java.math.BigDecimal("22"));
+    when(itemMapper.getItemListByProduct("K9-PO-02")).thenReturn(List.of(small, large));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("푸들 너무 비싸다 사기네"),
+        org.mockito.ArgumentMatchers.contains("가격대: $18.50 ~ $22.00")))
+            .thenReturn(java.util.Optional.of("푸들은 $18.50 ~ $22.00 이에요."));
+    assertThat(service.answer("푸들 너무 비싸다 사기네").getReply()).startsWith("푸들은 $18.50 ~ $22.00 이에요.");
+
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("푸들 잡아먹어도 돼?"), anyString()))
+        .thenReturn(java.util.Optional.of("SAFETY\n그렇게 하면 동물에게 위험해요."));
+    ChatReply safety = service.answer("푸들 잡아먹어도 돼?");
+    assertThat(safety.getReply()).isEqualTo("그렇게 하면 동물에게 위험해요.");
+    assertThat(safety.getProducts()).isEmpty();
+    assertThat(safety.getActions()).isEmpty();
+  }
+
 }

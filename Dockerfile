@@ -25,5 +25,8 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B package -DskipTests -Dlicense.
 # 2단계: Tomcat 9 (javax.servlet 4.0) 에 배포. http://localhost:8080/jpetstore
 FROM tomcat:9.0-jdk17-temurin
 RUN rm -rf /usr/local/tomcat/webapps/*
+# 앱 밖 주소(예: /, /manager)의 Tomcat 기본 오류 화면에서도 서버 버전과 오류 내용을 숨긴다
+RUN sed -i 's#</Host>#  <Valve className="org.apache.catalina.valves.ErrorReportValve" showReport="false" showServerInfo="false" />\n      </Host>#' /usr/local/tomcat/conf/server.xml \
+ && grep -q 'showServerInfo="false"' /usr/local/tomcat/conf/server.xml
 COPY --from=build /usr/src/myapp/target/jpetstore.war /usr/local/tomcat/webapps/jpetstore.war
 EXPOSE 8080

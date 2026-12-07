@@ -17,7 +17,7 @@
 --%>
 <%@ include file="../common/IncludeTop.jsp"%>
 
-<div id="BackLink"><a href="${pageContext.request.contextPath}/catalog">Return to Main Menu</a></div>
+<div id="BackLink"><a href="${pageContext.request.contextPath}/">Return to Main Menu</a></div>
 
 <div id="Catalog">
 
