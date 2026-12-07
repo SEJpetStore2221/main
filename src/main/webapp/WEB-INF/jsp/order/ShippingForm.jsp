@@ -19,6 +19,7 @@
 
 <div id="Catalog">
     <form method="post" action="${pageContext.request.contextPath}/order/new">
+        <input type="hidden" name="csrf" value="${sessionScope.orderCsrf}" />
         <input type="hidden" name="confirmed" value="false" />
 
         <table>

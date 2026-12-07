@@ -35,6 +35,7 @@
 <div id="AccountLayout">
 <div id="AccountForm">
     <form method="post" action="${pageContext.request.contextPath}/account/edit">
+        <input type="hidden" name="csrf" value="${sessionScope.accountEditCsrf}" />
         <input type="hidden" name="username" value="${account.username}" />
 
         <h3>User Information</h3>

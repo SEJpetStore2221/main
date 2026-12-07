@@ -40,6 +40,7 @@ import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.domain.QuizResult;
+import org.mybatis.jpetstore.service.InvalidCheckoutQuizException;
 import org.mybatis.jpetstore.service.OrderService;
 import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -419,4 +420,62 @@ class OrderControllerTest {
     return quiz;
   }
 
+  @Test
+  void missingOrderReturns404WithoutDisclosingDetails() {
+    MockHttpSession session = new MockHttpSession();
+    org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
+    account.setUsername("j2ee");
+    session.setAttribute("accountBean", new AccountController.AccountSession(account, List.of(), true));
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    ExtendedModelMap model = new ExtendedModelMap();
+    assertThat(orderController.viewOrder(99999999, session, model, response)).isEqualTo("common/Error");
+    assertThat(response.getStatus()).isEqualTo(404);
+    assertThat(model).containsEntry("message", "주문을 찾을 수 없습니다.").doesNotContainKey("order");
+  }
+
+  @Test
+  void stockConflictPreservesQuizForRetry() {
+    checkRetry("재고가 부족합니다.");
+  }
+
+  @Test
+  void priceConflictPreservesQuizForRetry() {
+    checkRetry("상품 가격이 변경되었습니다.");
+  }
+
+  private void checkRetry(String reason) {
+    HttpSession session = mock(HttpSession.class);
+    org.mybatis.jpetstore.domain.Order pending = new org.mybatis.jpetstore.domain.Order();
+    prepareConfirmation(session, pending);
+    when(session.getAttribute("order")).thenReturn(pending);
+    org.mockito.Mockito
+        .doThrow(new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT, reason))
+        .doNothing().when(orderService).placeOrder(any(), anyList());
+    ExtendedModelMap model = new ExtendedModelMap();
+    assertThat(orderController.newOrder(new org.mybatis.jpetstore.domain.Order(), false, true, session, model))
+        .isEqualTo("common/Error");
+    assertThat(model).containsEntry("message", reason);
+    verify(session, never()).removeAttribute(QuizController.QUIZ_SESSION);
+    verify(session, never()).removeAttribute("order");
+    assertThat(orderController.newOrder(new org.mybatis.jpetstore.domain.Order(), false, true, session,
+        new ExtendedModelMap())).isEqualTo("order/ViewOrder");
+    verify(orderService, times(2)).placeOrder(any(), anyList());
+    verify(session).removeAttribute(QuizController.QUIZ_SESSION);
+  }
+
+  @Test
+  void invalidQuizConflictDiscardsOnlyQuizResults() {
+    HttpSession session = mock(HttpSession.class);
+    org.mybatis.jpetstore.domain.Order pending = new org.mybatis.jpetstore.domain.Order();
+    prepareConfirmation(session, pending);
+    when(session.getAttribute("order")).thenReturn(pending);
+    org.mockito.Mockito.doThrow(new InvalidCheckoutQuizException("구매 전 퀴즈를 다시 풀어 주세요.")).when(orderService)
+        .placeOrder(any(), anyList());
+    assertThat(orderController.newOrder(new org.mybatis.jpetstore.domain.Order(), false, true, session,
+        new ExtendedModelMap())).isEqualTo("common/Error");
+    verify(session).removeAttribute(QuizController.QUIZ_SESSION);
+    verify(session, never()).removeAttribute("order");
+    verify(session, never()).setAttribute(org.mockito.ArgumentMatchers.eq("cart"), any());
+  }
 }

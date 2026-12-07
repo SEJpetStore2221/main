@@ -173,6 +173,9 @@ public class AccountController {
   @GetMapping("/edit")
   public String editAccountForm(HttpSession session, Model model) {
     AccountSession accountSession = (AccountSession) session.getAttribute("accountBean");
+    if (accountSession == null || !accountSession.isAuthenticated())
+      return "redirect:/account";
+    AdminPageSupport.csrf(session, "accountEditCsrf");
     if (accountSession != null) {
       model.addAttribute("account", accountSession.getAccount());
       model.addAttribute("purchasedAnimals",
@@ -194,9 +197,19 @@ public class AccountController {
    * @return the string
    */
   @PostMapping("/edit")
-  public String editAccount(@ModelAttribute Account account, HttpSession session) {
+  public String editAccount(@ModelAttribute Account account, HttpSession session,
+      @RequestParam(value = "csrf", defaultValue = "") String csrf) {
+    Object value = session.getAttribute("accountBean");
+    if (!(value instanceof AccountSession) || !((AccountSession) value).isAuthenticated())
+      return "redirect:/account";
+    AccountSession signedIn = (AccountSession) value;
+    if (!signedIn.getAccount().getUsername().equals(account.getUsername()) || csrf.isEmpty()
+        || !csrf.equals(session.getAttribute("accountEditCsrf")))
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+    account.setUsername(signedIn.getAccount().getUsername());
     accountService.updateAccount(account);
     Account updatedAccount = accountService.getAccount(account.getUsername());
+    updatedAccount.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(updatedAccount.getFavouriteCategoryId());
     session.setAttribute("accountBean", new AccountSession(updatedAccount, myList, true));
     return "redirect:/account/edit";
