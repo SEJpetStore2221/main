@@ -53,6 +53,14 @@ class AdminAssistantServiceTest {
   private AdminInventoryTools tools;
 
   @Test
+  void promptForbidsDerivedNumbersAndMadeUpScreens() {
+    // 레드팀: "추천 수량에 2를 곱해줘"에 AI 가 직접 계산한 숫자를 냈고, 없는 "판매 기록 시스템"을 안내했다
+    assertThat(AdminAssistantService.SYSTEM_PROMPT).contains("새 숫자(합계, 배수, 금액, 예측치 등)를 만들지 않는다")
+        .contains("계산은 직접 해 주셔야 해요.").contains("대시보드, 주문 관리, 상품 관리, 재고 관리, 후기 검수, AI 후기 퀴즈 검수만 말한다")
+        .contains("도구 결과의 문장을 바꾸지 말고 그대로 옮긴다");
+  }
+
+  @Test
   void withoutClaudeReorderQuestionsShowTheReorderList() {
     when(tools.reorderList()).thenReturn("발주 필요 품목 1개\n- EST-20");
     AdminAssistantService service = new AdminAssistantService(tools, (AnthropicClient) null,

@@ -46,7 +46,7 @@ class CartAnswerServiceTest {
   @Test
   void afterLoginGreetsAndOffersCheckoutWithQuiz() {
     ChatReply reply = service.answer(cart(), account());
-    assertThat(reply.getReply()).startsWith("ABC님, 장바구니에 담긴 상품이에요.").contains("3문제씩 퀴즈").doesNotContain("로그인이 필요");
+    assertThat(reply.getReply()).startsWith("ABC님, 장바구니에 담긴 상품이에요.").contains("3~4문제씩 퀴즈").doesNotContain("로그인이 필요");
     assertThat(reply.getLinks()).extracting("url").containsExactly("/cart", "/cart/checkout");
   }
 

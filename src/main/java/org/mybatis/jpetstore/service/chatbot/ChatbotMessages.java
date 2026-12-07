@@ -106,7 +106,7 @@ public final class ChatbotMessages {
   // ---- 가게 이용 (결제 방법, 회원가입, 배송·할인처럼 챗봇이 모르는 것) ----
 
   public static final String HOW_TO_BUY = "반려동물은 이렇게 구매할 수 있어요.\n" + "1. 로그인하기\n" + "2. 마음에 드는 동물의 상품 페이지에서 [장바구니 담기]\n"
-      + "3. 장바구니에서 [결제하기] → 담은 동물마다 3문제씩 퀴즈가 나와요\n" + "4. 퀴즈를 통과하면 주문 정보를 입력하고 주문을 마쳐요";
+      + "3. 장바구니에서 [결제하기] → 담은 동물마다 3~4문제씩 퀴즈가 나와요\n" + "4. 퀴즈를 통과하면 주문 정보를 입력하고 주문을 마쳐요";
   public static final String NAMING = "반려동물 이름 추천은 아직 도와드리기 어려워요. 키우고 싶은 동물의 특징이나 키우는 법이 궁금하면 물어봐 주세요.";
   public static final String SIGN_UP = "회원가입은 아래 링크의 가입 화면에서 정보를 입력하면 돼요.\n" + "가입하고 로그인하면 주문과 후기 쓰기를 할 수 있어요.";
   public static final String SIGN_UP_ALREADY = "이미 로그인되어 있어요. 계정 정보를 바꾸려면 아래 링크를 이용해 주세요.";
@@ -171,7 +171,7 @@ public final class ChatbotMessages {
   public static final String CART_EMPTY = "장바구니가 비어 있어요. 마음에 드는 반려동물을 찾아 [장바구니 담기]를 눌러 보세요.";
   public static final String CART_EMPTY_BEFORE_LOGIN = "로그인하기 전에 담은 상품도 로그인하면 그대로 남아 있어요.";
   public static final String CART_BEFORE_LOGIN = "지금 장바구니에 담긴 상품이에요. (로그인 전)";
-  public static final String CART_CHECKOUT_QUIZ = "결제하기를 누르면 담은 동물마다 3문제씩 퀴즈가 나오고, 통과하면 주문할 수 있어요.";
+  public static final String CART_CHECKOUT_QUIZ = "결제하기를 누르면 담은 동물마다 3~4문제씩 퀴즈가 나오고, 통과하면 주문할 수 있어요.";
   public static final String CART_LOGIN_TO_CHECKOUT = "결제하려면 로그인이 필요해요. 로그인해도 장바구니는 그대로 남아 있어요.";
 
   /** 로그인 후: "ABC님, 장바구니에 담긴 상품이에요." (이름이 없으면 인사 없이) */
@@ -230,9 +230,9 @@ public final class ChatbotMessages {
   // ---- 퀴즈 / 후기 ----
 
   /** 로그인 후: 퀴즈 안내 + 퀴즈 링크. */
-  public static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3문제 퀴즈가 나와요!";
+  public static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3~4문제 퀴즈가 나와요!";
   /** 로그인 전: 결제(주문)는 로그인해야 할 수 있어서 로그인부터 안내한다. */
-  public static final String QUIZ_GUIDE_BEFORE_LOGIN = "퀴즈는 결제할 때 나와서 먼저 로그인이 필요해요.\n로그인한 뒤 장바구니에 담고 결제하면 동물별 3문제 퀴즈가 나와요!";
+  public static final String QUIZ_GUIDE_BEFORE_LOGIN = "퀴즈는 결제할 때 나와서 먼저 로그인이 필요해요.\n로그인한 뒤 장바구니에 담고 결제하면 동물별 3~4문제 퀴즈가 나와요!";
   /** 후기 질문인데 어떤 상품인지 알 수 없을 때 (상품 페이지가 아니고 동물 이름도 없음). */
   public static final String ASK_WHICH_REVIEW = "어떤 동물의 후기가 궁금하신가요? 상품 페이지에서 물어보시거나 '푸들 후기 어때?'처럼 동물 이름을 넣어 주세요.";
 
