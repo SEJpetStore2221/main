@@ -17,7 +17,7 @@
 --%>
 <%@ include file="../common/IncludeTop.jsp"%>
 
-<div id="BackLink"><a href="${pageContext.request.contextPath}/catalog">Return to Main Menu</a></div>
+<div id="BackLink"><a href="${pageContext.request.contextPath}/">Return to Main Menu</a></div>
 
     <div id="Catalog">Please confirm the information below and then press continue...
 
@@ -104,6 +104,7 @@
         </table>
 
         <form method="post" action="${pageContext.request.contextPath}/order/new">
+        <input type="hidden" name="csrf" value="${sessionScope.orderCsrf}" />
             <input type="hidden" name="confirmed" value="true" />
             <input type="submit" class="Button" value="Confirm" />
         </form>

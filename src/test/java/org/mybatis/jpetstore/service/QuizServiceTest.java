@@ -178,4 +178,10 @@ class QuizServiceTest {
     verify(quizResultMapper).insertQuizResult(second);
   }
 
+  @Test
+  void emptyCheckoutAnswersHaveExplicitInvalidQuizType() {
+    org.assertj.core.api.Assertions
+        .assertThatThrownBy(() -> quizService.validateForCheckout(java.util.Set.of("FI-SW-01"), java.util.List.of()))
+        .isInstanceOf(InvalidCheckoutQuizException.class);
+  }
 }

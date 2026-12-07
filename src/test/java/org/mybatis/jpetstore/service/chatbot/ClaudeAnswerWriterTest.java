@@ -54,6 +54,24 @@ class ClaudeAnswerWriterTest {
   }
 
   @Test
+  void promptMarksDangerousAnswersAndFollowsRequestedLength() {
+    assertThat(ClaudeAnswerWriter.SYSTEM_PROMPT).contains("첫 줄에 SAFETY", "동물보호센터", "그 길이를 따른다", "인용하거나 다시 쓰지 않고",
+        ClaudeAnswerWriter.NO_INFO + "' 한 문장에, 질문과 바로 이어지는 정보 한 문장까지만");
+    assertThat(Task.PRODUCT.instructions()).contains("그 동물은 이 가게에 없어요", "가격대");
+    assertThat(ClaudeAnswerWriter.isSafety("SAFETY\n그렇게 하면 동물에게 위험해요.")).isTrue();
+    assertThat(ClaudeAnswerWriter.withoutSafetyMark("SAFETY\n그렇게 하면 동물에게 위험해요.")).isEqualTo("그렇게 하면 동물에게 위험해요.");
+    assertThat(ClaudeAnswerWriter.withoutSafetyMark("SAFETY: 도와드릴 수 없어요.")).isEqualTo("도와드릴 수 없어요.");
+    // 이유를 먼저 쓰고 끝에 OFF_TOPIC 을 붙여도 관계없는 질문으로 본다
+    assertThat(ClaudeAnswerWriter.isOffTopic("잡담이므로 규칙에 따라 출력합니다.\n\nOFF_TOPIC")).isTrue();
+    // 판단 과정이 드러난 답은 쓰지 않는다
+    assertThat(ClaudeAnswerWriter.leaksInstructions("질문은 빗질 횟수이고, reference에는 매일 빗질만 있습니다.")).isTrue();
+    assertThat(ClaudeAnswerWriter.leaksInstructions("페르시안은 매일 빗질이 필요해요.")).isFalse();
+    // 화면은 마크다운을 그리지 않는다
+    assertThat(ClaudeAnswerWriter.withoutMarkdown("## 추천\n초보자에게는 **금붕어**를 추천해요.\n- 여과기"))
+        .isEqualTo("추천\n초보자에게는 금붕어를 추천해요.\n• 여과기");
+  }
+
+  @Test
   void productRulesLiveInTheProductTaskNotTheCommonPrompt() {
     assertThat(ClaudeAnswerWriter.SYSTEM_PROMPT).doesNotContain("물에 사는 동물").doesNotContain("추천 질문이면");
     assertThat(Task.PRODUCT.instructions()).contains("물에 사는 동물").contains("추천 질문이면");

@@ -33,6 +33,8 @@
     <meta http-equiv="expires" content="0" />
     <meta http-equiv="Expires" content="Tue, 01 Jan 1980 1:00:00 GMT" />
     <meta http-equiv="Pragma" content="no-cache" />
+    <%-- 챗봇 답변의 고객센터 번호는 예시용 가상 번호라 모바일에서 자동으로 전화 걸기 링크가 되지 않게 한다 --%>
+    <meta name="format-detection" content="telephone=no" />
 </head>
 
 <body>
@@ -40,7 +42,7 @@
     <div id="Header">
 
         <div id="Logo">
-            <div id="LogoContent"><a href="${pageContext.request.contextPath}/catalog"><img src="${pageContext.request.contextPath}/images/logo-topbar.gif" /></a></div>
+            <div id="LogoContent"><a href="${pageContext.request.contextPath}/"><img src="${pageContext.request.contextPath}/images/logo-topbar.gif" /></a></div>
         </div>
 
         <div id="Menu">

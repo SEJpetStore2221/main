@@ -32,7 +32,7 @@
         <a href="${pageContext.request.contextPath}/admin/"><img src="${pageContext.request.contextPath}/images/logo-topbar.gif" alt="JPetStore 관리자"/></a>
         <strong>관리자</strong>
         <div class="AdminHeaderActions">
-            <a href="${pageContext.request.contextPath}/catalog">상품 화면으로</a>
+            <a href="${pageContext.request.contextPath}/">상품 화면으로</a>
             <a href="${pageContext.request.contextPath}/account/signoff">로그아웃</a>
         </div>
     </header>

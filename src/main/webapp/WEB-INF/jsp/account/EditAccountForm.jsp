@@ -35,6 +35,7 @@
 <div id="AccountLayout">
 <div id="AccountForm">
     <form method="post" action="${pageContext.request.contextPath}/account/edit">
+        <input type="hidden" name="csrf" value="${sessionScope.accountEditCsrf}" />
         <input type="hidden" name="username" value="${account.username}" />
 
         <h3>User Information</h3>
@@ -81,7 +82,7 @@
                     </div>
                     <c:choose>
                         <c:when test="${animal.quizTaken}">
-                            <div class="QuizSummary">퀴즈: ${animal.quizCount}문제 중 ${animal.firstTryCount}문제 정답</div>
+                            <div class="QuizSummary">퀴즈: ${animal.quizCount}문제 중 ${animal.firstTryCount}문제를 한 번에 맞췄어요.</div>
                             <a class="QuizLink" href="${pageContext.request.contextPath}/quiz/result?orderId=${animal.orderId}&amp;productId=${animal.productId}">퀴즈 결과 보기 ›</a>
                         </c:when>
                         <c:otherwise>

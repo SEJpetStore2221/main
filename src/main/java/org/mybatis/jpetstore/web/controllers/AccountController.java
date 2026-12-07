@@ -113,7 +113,7 @@ public class AccountController {
     // a buyer sent here from the quiz goes back to it
     Object next = session.getAttribute(AFTER_SIGNON);
     session.removeAttribute(AFTER_SIGNON);
-    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/catalog";
+    return AFTER_SIGNON_QUIZ.equals(next) ? "redirect:" + AFTER_SIGNON_QUIZ : "redirect:/";
   }
 
   /**
@@ -127,7 +127,7 @@ public class AccountController {
   @GetMapping("/signoff")
   public String signoff(HttpSession session) {
     session.invalidate();
-    return "redirect:/catalog";
+    return "redirect:/";
   }
 
   /**
@@ -157,7 +157,7 @@ public class AccountController {
   @PostMapping("/new")
   public String newAccount(@ModelAttribute Account account) {
     accountService.insertAccount(account);
-    return "redirect:/catalog";
+    return "redirect:/";
   }
 
   /**
@@ -173,6 +173,9 @@ public class AccountController {
   @GetMapping("/edit")
   public String editAccountForm(HttpSession session, Model model) {
     AccountSession accountSession = (AccountSession) session.getAttribute("accountBean");
+    if (accountSession == null || !accountSession.isAuthenticated())
+      return "redirect:/account";
+    AdminPageSupport.csrf(session, "accountEditCsrf");
     if (accountSession != null) {
       model.addAttribute("account", accountSession.getAccount());
       model.addAttribute("purchasedAnimals",
@@ -194,9 +197,19 @@ public class AccountController {
    * @return the string
    */
   @PostMapping("/edit")
-  public String editAccount(@ModelAttribute Account account, HttpSession session) {
+  public String editAccount(@ModelAttribute Account account, HttpSession session,
+      @RequestParam(value = "csrf", defaultValue = "") String csrf) {
+    Object value = session.getAttribute("accountBean");
+    if (!(value instanceof AccountSession) || !((AccountSession) value).isAuthenticated())
+      return "redirect:/account";
+    AccountSession signedIn = (AccountSession) value;
+    if (!signedIn.getAccount().getUsername().equals(account.getUsername()) || csrf.isEmpty()
+        || !csrf.equals(session.getAttribute("accountEditCsrf")))
+      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+    account.setUsername(signedIn.getAccount().getUsername());
     accountService.updateAccount(account);
     Account updatedAccount = accountService.getAccount(account.getUsername());
+    updatedAccount.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(updatedAccount.getFavouriteCategoryId());
     session.setAttribute("accountBean", new AccountSession(updatedAccount, myList, true));
     return "redirect:/account/edit";

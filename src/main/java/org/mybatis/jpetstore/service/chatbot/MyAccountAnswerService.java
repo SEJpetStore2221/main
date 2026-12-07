@@ -137,6 +137,9 @@ public class MyAccountAnswerService {
     String reply = answerWriter == null ? summary.toString()
         : answerWriter.write(ClaudeAnswerWriter.Task.ORDER_HISTORY, question, reference)
             .filter(text -> !ClaudeAnswerWriter.isOffTopic(text)).orElse(summary.toString());
+    if (ClaudeAnswerWriter.isSafety(reply)) {
+      return SupportAnswers.safety(reply);
+    }
     return new ChatReply("ok", reply, null, null, links);
   }
 

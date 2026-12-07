@@ -83,7 +83,6 @@ class ScreenTransitionIT {
     $(By.cssSelector("#Content h2")).shouldBe(text("Welcome to JPetStore 6"));
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to sign in page & sign
@@ -181,7 +180,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to sign in page & sign
@@ -214,7 +212,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to sign in page & sign
@@ -266,7 +263,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to category
@@ -306,7 +302,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to cart
@@ -326,7 +321,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to help
@@ -345,7 +339,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to Fish category
@@ -384,7 +377,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Links are located by href, not position, so adding a QuickLink does not shift the others.
@@ -424,7 +416,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to Birds category
@@ -468,7 +459,6 @@ class ScreenTransitionIT {
     assertThat(title()).isEqualTo("JPetStore Demo");
 
     // Move to the top page
-    $(By.linkText("Enter the Store")).click();
     $(By.id("WelcomeContent")).shouldBe(empty);
 
     // Move to Birds category

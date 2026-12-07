@@ -19,19 +19,13 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * The Class RootController.
+ * 홈페이지: 사이트 주소(/jpetstore/)로 들어오면 주소를 바꾸지 않고 바로 상품 메인 화면을 보여준다. 예전 주소 /catalog 도 그대로 쓸 수 있다.
  */
 @Controller
 public class RootController {
 
-  /**
-   * Redirect to home.
-   *
-   * @return the string
-   */
   @GetMapping("/")
-  public String redirectToHome() {
-    // Forward or redirect to whatever your application's actual starting page/mapping is
-    return "redirect:/index.html";
+  public String home() {
+    return "catalog/Main";
   }
 }

@@ -19,10 +19,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.Order;
+import org.mybatis.jpetstore.service.InvalidCheckoutQuizException;
 import org.mybatis.jpetstore.service.OrderService;
 import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,9 @@ public class OrderController {
   private static final String VIEW_ORDER_VIEW = "order/ViewOrder";
   /** The list orders view. */
   private static final String LIST_ORDERS_VIEW = "order/ListOrders";
+  /** 없거나 남의 주문일 때 보여줄 문구. */
+  static final String ORDER_NOT_FOUND_MESSAGE = "주문을 찾을 수 없습니다.";
+
   /** The error view. */
   private static final String ERROR_VIEW = "common/Error";
 
@@ -116,6 +121,7 @@ public class OrderController {
       return "redirect:/quiz";
     }
     if (cart != null) {
+      AdminPageSupport.csrf(session, "orderCsrf");
       Order order = new Order();
       order.initOrder(accountSession.getAccount(), cart);
       session.setAttribute("order", order);
@@ -171,7 +177,8 @@ public class OrderController {
           } catch (org.springframework.web.server.ResponseStatusException ex) {
             if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
               throw ex;
-            session.removeAttribute(QuizController.QUIZ_SESSION);
+            if (ex instanceof InvalidCheckoutQuizException)
+              session.removeAttribute(QuizController.QUIZ_SESSION);
             model.addAttribute("message", ex.getReason());
             return ERROR_VIEW;
           }
@@ -247,24 +254,28 @@ public class OrderController {
    *          the session
    * @param model
    *          the model
+   * @param response
+   *          the response (없거나 남의 주문이면 404)
    *
    * @return the string
    */
   @GetMapping("/view")
-  public String viewOrder(@RequestParam("orderId") int orderId, HttpSession session, Model model) {
+  public String viewOrder(@RequestParam("orderId") int orderId, HttpSession session, Model model,
+      HttpServletResponse response) {
     AccountController.AccountSession accountSession = (AccountController.AccountSession) session
         .getAttribute("accountBean");
     if (accountSession == null || !accountSession.isAuthenticated()) {
       return "redirect:/account";
     }
     Order order = orderService.getOrder(orderId);
-    if (accountSession.getAccount().getUsername().equals(order.getUsername())) {
+    if (order != null && accountSession.getAccount().getUsername().equals(order.getUsername())) {
       model.addAttribute("order", order);
       return VIEW_ORDER_VIEW;
-    } else {
-      model.addAttribute("message", "You may only view your own orders.");
-      return ERROR_VIEW;
     }
+    // 없는 주문과 남의 주문을 같은 답으로 돌려준다: 주문번호를 바꿔 가며 다른 사람의 주문이 있는지 알아낼 수 없게 한다
+    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+    model.addAttribute("message", ORDER_NOT_FOUND_MESSAGE);
+    return ERROR_VIEW;
   }
 
 }

@@ -99,7 +99,7 @@ class AccountControllerTest {
 
     String view = accountController.signon("j2ee", "j2ee", session, model, mock(HttpServletRequest.class));
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
   }
 
   /**
@@ -123,7 +123,7 @@ class AccountControllerTest {
 
     String view = accountController.signoff(session);
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
     verify(session, times(1)).invalidate();
   }
 
@@ -159,7 +159,7 @@ class AccountControllerTest {
 
     String view = accountController.newAccount(account);
 
-    assertThat(view).isEqualTo("redirect:/catalog");
+    assertThat(view).isEqualTo("redirect:/");
   }
 
   /**
@@ -176,7 +176,10 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee")).thenReturn(account);
     when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
 
-    String view = accountController.editAccount(account, session);
+    when(session.getAttribute("accountBean"))
+        .thenReturn(new AccountController.AccountSession(account, List.of(), true));
+    when(session.getAttribute("accountEditCsrf")).thenReturn("token");
+    String view = accountController.editAccount(account, session, "token");
 
     assertThat(view).isEqualTo("redirect:/account/edit");
   }
@@ -215,10 +218,9 @@ class AccountControllerTest {
 
     String view = accountController.editAccountForm(session, model);
 
-    assertThat(view).isEqualTo("account/EditAccountForm");
+    assertThat(view).isEqualTo("redirect:/account");
     assertThat(model.asMap()).doesNotContainKey("account");
-    assertThat(model.asMap()).containsKey("languages");
-    assertThat(model.asMap()).containsKey("categories");
+
   }
 
   @Test
@@ -235,7 +237,7 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
     when(catalogService.getProductListByCategory("FISH")).thenReturn(List.of());
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
     assertThat(session.getId()).isNotEqualTo(before);
     assertThat(session.getAttribute("cartBean")).isSameAs(cart);
     assertThat(((AccountController.AccountSession) session.getAttribute("accountBean")).isAuthenticated()).isTrue();
@@ -258,7 +260,7 @@ class AccountControllerTest {
     assertThat(session.getAttribute(AccountController.AFTER_SIGNON)).isNull();
     // the next sign-in goes to the catalog as usual
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
   }
 
   @Test
@@ -272,7 +274,7 @@ class AccountControllerTest {
     when(accountService.getAccount("j2ee", "j2ee")).thenReturn(account);
 
     assertThat(accountController.signon("j2ee", "j2ee", session, new ExtendedModelMap(), request))
-        .isEqualTo("redirect:/catalog");
+        .isEqualTo("redirect:/");
   }
 
   @Test
@@ -285,5 +287,31 @@ class AccountControllerTest {
         .isEqualTo("account/SignonForm");
     assertThat(session.getId()).isEqualTo(before);
     assertThat(session.getAttribute("accountBean")).isNull();
+  }
+
+  @Test
+  void accountEditCannotImpersonateAdminOrBypassCsrf() {
+    org.springframework.mock.web.MockHttpSession session = new org.springframework.mock.web.MockHttpSession();
+    Account member = new Account();
+    member.setUsername("member");
+    Account admin = new Account();
+    admin.setUsername("admin");
+    session.setAttribute("accountBean", new AccountController.AccountSession(member, List.of(), true));
+    session.setAttribute("accountEditCsrf", "token");
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> accountController.editAccount(admin, session, "token"))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> accountController.editAccount(member, session, ""))
+        .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    org.mockito.Mockito.verifyNoInteractions(accountService);
+    assertThat(((AccountController.AccountSession) session.getAttribute("accountBean")).getAccount().getUsername())
+        .isEqualTo("member");
+  }
+
+  @Test
+  void anonymousCannotEditAnyAccount() {
+    assertThat(
+        accountController.editAccount(new Account(), new org.springframework.mock.web.MockHttpSession(), "token"))
+            .isEqualTo("redirect:/account");
+    org.mockito.Mockito.verifyNoInteractions(accountService);
   }
 }

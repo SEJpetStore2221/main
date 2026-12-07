@@ -40,6 +40,7 @@ import org.mybatis.jpetstore.service.chatbot.ChatbotUnavailableException;
 import org.mybatis.jpetstore.service.chatbot.MyAccountAnswerService;
 import org.mybatis.jpetstore.service.chatbot.PetCareService;
 import org.mybatis.jpetstore.service.chatbot.ReviewQuestionService;
+import org.mybatis.jpetstore.service.chatbot.SupportAnswers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -57,8 +58,8 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  * <li>POST /chatbot/chat {"message","productId"} : 챗봇 화면이 쓰는 단일 창구. 질문 내용으로 기능을 골라 보낸다
  * ({@link ChatIntentClassifier})</li>
- * <li>GET /chatbot/quiz, POST /chatbot/quiz : 퀴즈 안내 (장바구니 결제 시 동물별 3문제, /quiz 링크)</li>
- * <li>POST /chatbot/review {"productId","message"} : 구매자 후기 질문 (준비 중)</li>
+ * <li>GET /chatbot/quiz, POST /chatbot/quiz : 퀴즈 안내 (장바구니 결제 시 동물별 3~4문제, /quiz 링크)</li>
+ * <li>POST /chatbot/review {"productId","message"} : 구매자 후기 질문 (최대 3개 후기 상자 + [후기 더 보기])</li>
  * <li>"내 주문 내역", "내 정보" 질문은 세션에 로그인된 본인의 정보로만 답한다 ({@link MyAccountAnswerService})</li>
  * <li>POST /chatbot/cart {"itemId"} : 챗봇의 [장바구니 담기] 버튼. 세션 장바구니(CartController 와 같은 "cart")에 실제로 담는다</li>
  * </ul>
@@ -106,10 +107,35 @@ public class ChatbotController {
     }
     String productId = request.get("productId");
     switch (intentClassifier.classify(message)) {
+      case EMERGENCY:
+        // 진단/증상/응급/죽음: 동물 정보나 상품 추천 없이 동물병원·수의사 상담만 안내한다
+        return ResponseEntity.ok(SupportAnswers.emergency(message));
+      case REHOME:
+        return ResponseEntity.ok(SupportAnswers.rehome());
+      case REFUND:
+        return ResponseEntity.ok(SupportAnswers.refund(signedInAccount(session)));
+      case GREETING:
+        return ResponseEntity.ok(SupportAnswers.greeting());
+      case THANKS:
+        return ResponseEntity.ok(SupportAnswers.thanks());
+      case HELP:
+        return ResponseEntity.ok(SupportAnswers.help());
+      case FOLLOW_UP:
+        return ResponseEntity.ok(SupportAnswers.followUp());
+      case HOW_TO_BUY:
+        return ResponseEntity.ok(SupportAnswers.howToBuy(signedInAccount(session)));
+      case NAMING:
+        return ResponseEntity.ok(SupportAnswers.naming());
+      case SIGN_UP:
+        return ResponseEntity.ok(SupportAnswers.signUp(signedInAccount(session)));
+      case STORE_UNKNOWN:
+        return ResponseEntity.ok(SupportAnswers.storeUnknown());
+      case FOOD_SAFETY:
+        return ResponseEntity.ok(petCareService.answerFoodSafety(message, productId));
       case QUIZ:
         return ResponseEntity.ok(adoptionQuizService.start(signedInAccount(session)));
       case REVIEW:
-        return ResponseEntity.ok(reviewQuestionService.ask(productId, message));
+        return ResponseEntity.ok(reviewQuestionService.ask(productId, message, signedInAccount(session)));
       case PRICE_STOCK:
         return ResponseEntity.ok(chatbotService.answerPriceAndStock(message, productId));
       case CART:
@@ -120,9 +146,9 @@ public class ChatbotController {
         return ResponseEntity.ok(myAccountAnswerService.answer(message, signedInAccount(session)));
       case CARE:
         ChatReply care = petCareService.answer(message, productId);
-        return ResponseEntity.ok(care != null ? care : chatbotService.answer(message));
+        return ResponseEntity.ok(care != null ? care : chatbotService.answer(message, productId));
       default:
-        return ResponseEntity.ok(chatbotService.answer(message));
+        return ResponseEntity.ok(chatbotService.answer(message, productId));
     }
   }
 
@@ -169,7 +195,8 @@ public class ChatbotController {
     if (rejected != null) {
       return rejected;
     }
-    return ResponseEntity.ok(reviewQuestionService.ask(request.get("productId"), request.get("message")));
+    return ResponseEntity
+        .ok(reviewQuestionService.ask(request.get("productId"), request.get("message"), signedInAccount(session)));
   }
 
   /**
@@ -240,11 +267,20 @@ public class ChatbotController {
     return Collections.singletonMap("reply", ChatInputGuard.TOO_MANY_REPLY);
   }
 
+  /** AI 연결 실패. 원인(API 키 누락, HTTP 코드 등)은 로그에만 남기고 사용자에게는 정해진 문구만 보여준다. */
   @ExceptionHandler(ChatbotUnavailableException.class)
   @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
   public Map<String, String> handleUnavailable(ChatbotUnavailableException e) {
     log.warn("Chatbot unavailable: {}", e.getMessage());
-    return Collections.singletonMap("reply", ChatbotMessages.AI_UNAVAILABLE + " (" + e.getMessage() + ")");
+    return Collections.singletonMap("reply", ChatbotMessages.AI_UNAVAILABLE);
+  }
+
+  /** 그 밖의 예상하지 못한 오류도 내부 내용(예외 메시지, 스택)을 보여주지 않는다. */
+  @ExceptionHandler(Exception.class)
+  @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+  public Map<String, String> handleUnexpected(Exception e) {
+    log.error("Chatbot error", e);
+    return Collections.singletonMap("reply", ChatbotMessages.UNEXPECTED_ERROR);
   }
 
 }

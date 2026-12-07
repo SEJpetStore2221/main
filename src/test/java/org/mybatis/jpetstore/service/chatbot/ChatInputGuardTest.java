@@ -125,4 +125,16 @@ class ChatInputGuardTest {
         "질문 속도가 너무 빨라요. 1분 후 다시 질문해 주세요.");
   }
 
+  @Test
+  void aiFailureHidesInternalErrorText() {
+    org.mybatis.jpetstore.web.controllers.ChatbotController controller = new org.mybatis.jpetstore.web.controllers.ChatbotController(
+        null, null, null, null, null, null, guard, null, null);
+    java.util.Map<String, String> unavailable = controller
+        .handleUnavailable(new ChatbotUnavailableException("VOYAGE_API_KEY 환경변수(또는 .env)가 설정되지 않았습니다."));
+    assertThat(unavailable.get("reply")).isEqualTo(ChatbotMessages.AI_UNAVAILABLE).doesNotContain("VOYAGE", "API",
+        "HTTP");
+    assertThat(controller.handleUnexpected(new IllegalStateException("NullPointer at ProductMapper")).get("reply"))
+        .isEqualTo(ChatbotMessages.UNEXPECTED_ERROR).doesNotContain("Mapper");
+  }
+
 }

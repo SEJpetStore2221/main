@@ -90,6 +90,22 @@ final class KoreanProductNames {
     return found;
   }
 
+  /** 질문에 상품의 한국어 이름("푸들", "금붕어" 등)이 하나라도 있는지 (DB 조회 없음). */
+  static boolean mentionsKoreanName(String question) {
+    if (question == null) {
+      return false;
+    }
+    String normalized = normalize(question);
+    for (List<String> names : NAMES.values()) {
+      for (String name : names) {
+        if (normalized.contains(name)) {
+          return true;
+        }
+      }
+    }
+    return normalized.contains("리트리버");
+  }
+
   /** 한국어 이름 목록 (없으면 빈 목록). */
   static List<String> namesListOf(String productId) {
     return NAMES.getOrDefault(productId, List.of());
