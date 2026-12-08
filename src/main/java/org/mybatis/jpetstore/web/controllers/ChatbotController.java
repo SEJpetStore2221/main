@@ -167,6 +167,10 @@ public class ChatbotController {
     if (!inputGuard.allowRequest(session, httpRequest.getRemoteAddr())) {
       return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(ChatReply.blocked(ChatInputGuard.TOO_MANY_REPLY));
     }
+    // 챗봇 화면은 빈 질문을 보내지 않는다. 직접 만든 요청이 의도 분류에서 NPE(500)를 내지 않게 400 으로 돌려준다
+    if (message == null || message.isBlank()) {
+      return ResponseEntity.badRequest().body(ChatReply.blocked("질문을 입력해 주세요."));
+    }
     String reason = inputGuard.check(message);
     if (reason == null) {
       return null;
