@@ -102,6 +102,7 @@ public class CatalogController {
       model.addAttribute("product", product);
       model.addAttribute("reviewList", reviewList);
       model.addAttribute("averageStar", averageStar);
+      AdminPageSupport.csrf(session, "reviewCsrf");
 
       AccountController.AccountSession accountSession = (AccountController.AccountSession) session
           .getAttribute("accountBean");

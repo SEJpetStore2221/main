@@ -36,6 +36,7 @@ import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.service.AccountService;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
+import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
@@ -56,6 +57,9 @@ class AccountControllerTest {
   /** The quiz service. */
   @Mock
   private QuizService quizService;
+  /** The review service. */
+  @Mock
+  private ReviewService reviewService;
 
   /** The account controller. */
   @InjectMocks

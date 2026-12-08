@@ -17,16 +17,20 @@ package org.mybatis.jpetstore.web.controllers;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.service.AccountService;
 import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
+import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -73,6 +77,9 @@ public class AccountController {
   /** The quiz service (purchased animals and their quiz results). */
   @Autowired
   private QuizService quizService;
+
+  @Autowired
+  private ReviewService reviewService;
 
   /**
    * Signon form.
@@ -177,9 +184,17 @@ public class AccountController {
       return "redirect:/account";
     AdminPageSupport.csrf(session, "accountEditCsrf");
     if (accountSession != null) {
+      String username = accountSession.getAccount().getUsername();
+      List<PurchasedAnimal> animals = quizService.getPurchasedAnimalList(username);
       model.addAttribute("account", accountSession.getAccount());
-      model.addAttribute("purchasedAnimals",
-          quizService.getPurchasedAnimalList(accountSession.getAccount().getUsername()));
+      model.addAttribute("purchasedAnimals", animals);
+      // 같은 동물을 여러 번 사도 후기는 1개라서 상품별로 한 줄만
+      Map<String, PurchasedAnimal> products = new LinkedHashMap<>();
+      for (PurchasedAnimal animal : animals) {
+        products.putIfAbsent(animal.getProductId(), animal);
+      }
+      model.addAttribute("reviewProducts", products.values());
+      model.addAttribute("myReviews", reviewService.getReviewMapByUser(username));
     }
     model.addAttribute("languages", LANGUAGE_LIST);
     model.addAttribute("categories", CATEGORY_LIST);
