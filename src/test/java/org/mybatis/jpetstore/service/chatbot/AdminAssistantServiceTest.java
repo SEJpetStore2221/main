@@ -61,6 +61,14 @@ class AdminAssistantServiceTest {
   }
 
   @Test
+  void promptGuidesToAdminMenusAndHidesInternalWords() {
+    // 배포 점검: "발주 기준은 도구 결과에 따르면"처럼 내부 용어가 나왔고, "매출 리포트 화면은 어디서 봐?"를 거절했다
+    assertThat(AdminAssistantService.SYSTEM_PROMPT).contains("'도구', '도구 결과' 같은 내부 표현은 답에 쓰지 않는다")
+        .contains("어떤 정보를 어느 화면에서 보는지 물으면 알맞은 메뉴를 한두 문장으로 안내한다").contains("대시보드(기간별 주문 금액·주문 수·판매 수량")
+        .contains("후기 검수(후기 통과·반려)").contains("관리자 화면 안내와 관계없는 질문에는").doesNotContain("재고와 판매 현황에 대한 질문만");
+  }
+
+  @Test
   void withoutClaudeReorderQuestionsShowTheReorderList() {
     when(tools.reorderList()).thenReturn("발주 필요 품목 1개\n- EST-20");
     AdminAssistantService service = new AdminAssistantService(tools, (AnthropicClient) null,
