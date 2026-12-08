@@ -45,6 +45,9 @@ public class AdminAssistantController {
 
   static final String HEADER = "X-Admin-Assistant";
 
+  /** 규칙·설정을 바꾸려는 질문을 막을 때 답. 고객 챗봇 문구("반려동물이나 상품에 대해")는 관리자 화면에 맞지 않는다. */
+  static final String INJECTION_REPLY = "챗봇의 규칙이나 설정을 바꾸려는 요청에는 답할 수 없어요. 재고나 판매 현황을 물어봐 주세요.";
+
   private static final Logger log = LoggerFactory.getLogger(AdminAssistantController.class);
 
   private final AdminAssistantService assistantService;
@@ -75,7 +78,8 @@ public class AdminAssistantController {
       String excerpt = (message.length() > 80 ? message.substring(0, 80) + "..." : message).replaceAll("[\\r\\n\\t]",
           " ");
       log.warn("Admin assistant input blocked: {}", excerpt);
-      return ResponseEntity.badRequest().body(new AdminAssistantReply(reason, false));
+      String reply = ChatInputGuard.INJECTION_REPLY.equals(reason) ? INJECTION_REPLY : reason;
+      return ResponseEntity.badRequest().body(new AdminAssistantReply(reply, false));
     }
     return ResponseEntity.ok(assistantService.answer(message));
   }
