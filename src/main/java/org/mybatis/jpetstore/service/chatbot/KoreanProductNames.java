@@ -84,7 +84,8 @@ final class KoreanProductNames {
     if (question == null) {
       return found;
     }
-    String text = question.toLowerCase(Locale.ROOT);
+    // "화장실 몇 개", "두 개"의 '개'는 강아지가 아니다
+    String text = question.toLowerCase(Locale.ROOT).replaceAll("(몇|한|두|세|네|여러|[0-9]+)\\s*개", " ");
     for (Map.Entry<String, Pattern> entry : CATEGORY_PATTERNS.entrySet()) {
       if (entry.getValue().matcher(text).find()) {
         found.add(entry.getKey());
@@ -107,6 +108,15 @@ final class KoreanProductNames {
       }
     }
     return normalized.contains("리트리버");
+  }
+
+  /** 한국어 이름으로만 찾은 상품 ID (DB 조회 없음). "불독 퀴즈"처럼 상품 목록 없이 동물을 알아야 할 때. */
+  static List<String> findMentionedByKoreanName(String question) {
+    Map<String, String> noEnglishNames = new LinkedHashMap<>();
+    for (String productId : NAMES.keySet()) {
+      noEnglishNames.put(productId, null);
+    }
+    return findMentioned(question, noEnglishNames);
   }
 
   /** 한국어 이름 목록 (없으면 빈 목록). */

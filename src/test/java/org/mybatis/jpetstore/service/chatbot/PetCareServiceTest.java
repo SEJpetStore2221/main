@@ -35,7 +35,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.mybatis.jpetstore.domain.Product;
+import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
+import org.mybatis.jpetstore.mapper.QuizMapper;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -47,8 +49,72 @@ class PetCareServiceTest {
   @Mock
   private ClaudeAnswerWriter answerWriter;
 
+  @Mock
+  private QuizMapper quizMapper;
+
   @InjectMocks
   private PetCareService service;
+
+  private static Quiz quiz(String productId, String question, String answer, String explanation) {
+    Quiz quiz = new Quiz();
+    quiz.setProductId(productId);
+    quiz.setQuestion(question);
+    quiz.setChoice1("약 3년");
+    quiz.setChoice2(answer);
+    quiz.setChoice3("약 30년");
+    quiz.setChoice4("약 1년");
+    quiz.setAnswer(2);
+    quiz.setExplanation(explanation);
+    return quiz;
+  }
+
+  @Test
+  void quizAnswersAndExplanationsAreReference() {
+    when(quizMapper.getQuizListByProduct("K9-PO-02"))
+        .thenReturn(List.of(quiz("K9-PO-02", "푸들의 평균 수명은?", "약 12~15년", "비교적 오래 사는 견종이에요.")));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.CARE), eq("푸들 몇 년 살아?"),
+        argThat(reference -> reference.contains(QuizFacts.HEADING)
+            && reference.contains("- 푸들의 평균 수명은? → 약 12~15년 (비교적 오래 사는 견종이에요.)") && !reference.contains("약 30년"))))
+                .thenReturn(Optional.of("푸들은 평균 12~15년 정도 살아요."));
+
+    assertThat(service.answer("푸들 몇 년 살아?", null).getReply()).startsWith("푸들은 평균 12~15년 정도 살아요.");
+  }
+
+  @Test
+  void quizFactsFailureStillAnswersFromGuide() {
+    when(quizMapper.getQuizListByProduct(anyString())).thenThrow(new IllegalStateException("db down"));
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    assertThat(service.answer("푸들 성격", null).getReply()).contains("[푸들]", "특징:", "12~15년");
+  }
+
+  @Test
+  void kindOnlyQuestionCoversEveryAnimalOfThatKind() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    // "고양이 평균 수명", "강아지 잘 걸리는 병"처럼 종류만 말해도 그 종류 동물들의 정보로 답한다
+    ChatReply reply = service.answer("강아지 평균 수명", null);
+    assertThat(reply.getProducts()).extracting("productId").containsExactly("K9-PO-02", "K9-RT-01", "K9-RT-02");
+    assertThat(reply.getReply()).contains("[푸들]", "[골든 리트리버]", "[래브라도 리트리버]").doesNotContain("[이구아나]");
+    // 고르는 질문, 돌봄만 묻는 질문은 상품 추천으로 넘긴다
+    assertThat(service.answer("키우기 쉬운 강아지 추천해줘", null)).isNull();
+    assertThat(service.answer("수명 긴 강아지 추천해줘", null)).isNull();
+    assertThat(service.answer("강아지 키우는 법", null)).isNull();
+  }
+
+  @Test
+  void quizAnswersAreNotGivenButStudyQuestionsAre() {
+    ChatReply reply = new AdoptionQuizService().answer("불독 퀴즈 정답 알려줘", null);
+    assertThat(reply.getReply()).isEqualTo(ChatbotMessages.QUIZ_NO_ANSWERS);
+    assertThat(reply.getActions()).extracting("message").containsExactly("불독 키우는 법과 특징 알려줘");
+    assertThat(new AdoptionQuizService().answer("알려줘야 퀴즈를 풀지", null).getActions()).extracting("message")
+        .containsExactlyElementsOf(ChatbotMessages.QUIZ_STUDY_QUESTIONS);
+    // 정답을 달라는 말이 없으면 원래 퀴즈 안내, 동물 이름이 있으면 그 동물 정보 버튼도
+    org.mybatis.jpetstore.domain.Account account = new org.mybatis.jpetstore.domain.Account();
+    assertThat(new AdoptionQuizService().answer("퀴즈 뭐 나와?", account).getReply()).isEqualTo(ChatbotMessages.QUIZ_GUIDE);
+    ChatReply named = new AdoptionQuizService().answer("푸들 퀴즈 어떤 내용 나와?", account);
+    assertThat(named.getReply()).contains(ChatbotMessages.QUIZ_GUIDE, ChatbotMessages.QUIZ_TOPICS);
+    assertThat(named.getLinks()).extracting("url").containsExactly("/quiz");
+    assertThat(named.getActions()).extracting("message").containsExactly("푸들 키우는 법과 특징 알려줘");
+  }
 
   @BeforeEach
   void setUp() {

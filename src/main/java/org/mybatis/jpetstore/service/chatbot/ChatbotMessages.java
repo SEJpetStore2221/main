@@ -233,6 +233,13 @@ public final class ChatbotMessages {
   public static final String QUIZ_GUIDE = "장바구니에 담고 결제 시 동물별 3~4문제 퀴즈가 나와요!";
   /** 로그인 전: 결제(주문)는 로그인해야 할 수 있어서 로그인부터 안내한다. */
   public static final String QUIZ_GUIDE_BEFORE_LOGIN = "퀴즈는 결제할 때 나와서 먼저 로그인이 필요해요.\n로그인한 뒤 장바구니에 담고 결제하면 동물별 3~4문제 퀴즈가 나와요!";
+  /** "퀴즈 정답 알려줘": 정답은 주지 않고, 퀴즈에 나오는 내용을 질문하도록 이끈다. */
+  public static final String QUIZ_NO_ANSWERS = "퀴즈 정답은 미리 알려드리지 않아요. 대신 퀴즈는 동물의 키우는 법, 먹이, 건강, 특징에서 나오니까 "
+      + "'불독 잘 걸리는 병 알려줘'처럼 궁금한 내용을 물어보시면 설명해 드릴게요!";
+  /** 퀴즈 안내 뒤에 붙이는 말 (어떤 내용이 나오는지). */
+  public static final String QUIZ_TOPICS = "퀴즈는 그 동물의 키우는 법, 먹이, 건강, 특징에서 나와요. 미리 알아 두면 쉽게 풀 수 있어요.";
+  /** 퀴즈 공부용 예시 질문 버튼 (동물 이름이 없을 때). */
+  public static final List<String> QUIZ_STUDY_QUESTIONS = List.of("고양이 평균 수명 알려줘", "불독 잘 걸리는 병 알려줘");
   /** 후기 질문인데 어떤 상품인지 알 수 없을 때 (상품 페이지가 아니고 동물 이름도 없음). */
   public static final String ASK_WHICH_REVIEW = "어떤 동물의 후기가 궁금하신가요? 상품 페이지에서 물어보시거나 '푸들 후기 어때?'처럼 동물 이름을 넣어 주세요.";
 

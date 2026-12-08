@@ -64,8 +64,8 @@ class ChatIntentClassifierTest {
     assertThat(classifier.classify("이거 얼마예요")).isEqualTo(Intent.PRICE_STOCK);
     assertThat(classifier.classify("금붕어 몇 마리 남았어?")).isEqualTo(Intent.PRICE_STOCK);
     assertThat(classifier.classify("재고 있나요")).isEqualTo(Intent.PRICE_STOCK);
-    // "얼마나"는 가격 질문이 아니다
-    assertThat(classifier.classify("불독은 얼마나 커요?")).isEqualTo(Intent.PRODUCT);
+    // "얼마나"는 가격 질문이 아니다 (크기를 묻는 동물 정보 질문)
+    assertThat(classifier.classify("불독은 얼마나 커요?")).isEqualTo(Intent.CARE);
   }
 
   @Test
@@ -93,6 +93,34 @@ class ChatIntentClassifierTest {
     assertThat(classifier.classify("내 정보 알려줘")).isEqualTo(Intent.MY_ACCOUNT);
     // 다른 구매자 이야기는 후기 질문
     assertThat(classifier.classify("구매한 사람들 후기 어때?")).isEqualTo(Intent.REVIEW);
+  }
+
+  @Test
+  void askingWhatIBoughtIsMyAccount() {
+    assertThat(classifier.classify("내가 뭐뭐 구매했어?")).isEqualTo(Intent.MY_ACCOUNT);
+    assertThat(classifier.classify("내가 뭘 샀어?")).isEqualTo(Intent.MY_ACCOUNT);
+    assertThat(classifier.classify("언제 주문했지?")).isEqualTo(Intent.MY_ACCOUNT);
+    // 산 뒤 키우는 법, 고르는 질문, "산책"은 내 구매 질문이 아니다
+    assertThat(classifier.classify("제가 강아지 샀는데 어떻게 키워요?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("어떤 강아지를 샀으면 좋겠어?")).isEqualTo(Intent.PRODUCT);
+    assertThat(classifier.classify("내가 산책을 얼마나 시켜야 해?")).isEqualTo(Intent.CARE);
+  }
+
+  @Test
+  void quizTopicsAreCareQuestions() {
+    // 구매 전 퀴즈에 나오는 내용(코골이, 출산, 수명, 원산지, 물갈이 등)은 동물 정보 질문
+    assertThat(classifier.classify("불독이 너무 코를 많이 골면 뭐가 문제야")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("불독 출산")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("고양이 평균 수명")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("달마시안 원산지가 어디야?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("금붕어 물갈이 얼마나 자주 해?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("고양이 화장실 몇 개 필요해?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("방울뱀한테 물리면 어떻게 해?")).isEqualTo(Intent.CARE);
+    // 함께 키울 마리 수는 남은 수량 질문이 아니다
+    assertThat(classifier.classify("핀치 몇 마리 키워야 해?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("핀치 몇 마리 남았어?")).isEqualTo(Intent.PRICE_STOCK);
+    // 지금 숨을 못 쉬는 건 여전히 응급
+    assertThat(classifier.classify("불독이 숨을 못 쉬어요")).isEqualTo(Intent.EMERGENCY);
   }
 
   @Test
