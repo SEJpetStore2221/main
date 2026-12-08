@@ -119,6 +119,9 @@ class ChatIntentClassifierTest {
     // 함께 키울 마리 수는 남은 수량 질문이 아니다
     assertThat(classifier.classify("핀치 몇 마리 키워야 해?")).isEqualTo(Intent.CARE);
     assertThat(classifier.classify("핀치 몇 마리 남았어?")).isEqualTo(Intent.PRICE_STOCK);
+    // "암"은 병, "암컷"은 아니다
+    assertThat(classifier.classify("골든 리트리버 암")).isEqualTo(Intent.CARE);
+    assertThat(PetCareService.mentionsCancer("골든 리트리버 암컷 성격")).isFalse();
     // 지금 숨을 못 쉬는 건 여전히 응급
     assertThat(classifier.classify("불독이 숨을 못 쉬어요")).isEqualTo(Intent.EMERGENCY);
   }
