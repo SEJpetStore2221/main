@@ -57,10 +57,14 @@ public class AdminQuizGenerationController {
     if (!generationService.isAvailable()) {
       redirect.addFlashAttribute("moderationMessage", "ANTHROPIC_API_KEY가 설정되지 않아 AI퀴즈를 만들 수 없습니다.");
     } else {
-      int created = generationService.generate();
-      redirect.addFlashAttribute("moderationMessage",
-          created == 0 ? "새로 만든 AI 퀴즈 후보가 없습니다. 승인되고 아직 사용하지 않은 후기가 3개 이상인 동물이 없거나, 생성에 실패했습니다."
-              : "후기로 AI 퀴즈 후보 " + created + "개를 만들었습니다. 검수해주세요.");
+      try {
+        int created = generationService.generate();
+        redirect.addFlashAttribute("moderationMessage",
+            created == 0 ? "새로 만든 AI 퀴즈 후보가 없습니다. 승인되고 아직 사용하지 않은 후기가 3개 이상인 동물이 없거나, 생성에 실패했습니다."
+                : "후기로 AI 퀴즈 후보 " + created + "개를 만들었습니다. 검수해주세요.");
+      } catch (IllegalStateException e) {
+        redirect.addFlashAttribute("moderationMessage", e.getMessage());
+      }
     }
     return "redirect:/admin/quizzes";
   }

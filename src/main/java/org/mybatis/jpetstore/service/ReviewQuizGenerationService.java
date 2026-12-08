@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.domain.ReviewQuizCandidate;
@@ -51,6 +52,10 @@ public class ReviewQuizGenerationService {
   private final ReviewQuizCandidateService candidateService;
   private final Random random = new Random();
 
+  /** True while generate() runs, so a double click or a second admin cannot send the same reviews twice. */
+  // ponytail: guards one server only; with several servers, lock in the DB instead
+  private final AtomicBoolean running = new AtomicBoolean();
+
   public ReviewQuizGenerationService(ReviewMapper reviewMapper, ReviewQuizWriter writer,
       ReviewQuizCandidateService candidateService) {
     this.reviewMapper = reviewMapper;
@@ -67,15 +72,25 @@ public class ReviewQuizGenerationService {
    * Writes one candidate per ready product.
    *
    * @return how many candidates were submitted
+   *
+   * @throws IllegalStateException
+   *           when another generate() is still running
    */
   public int generate() {
-    int submitted = 0;
-    for (String productId : reviewMapper.getProductIdsReadyForQuiz(MIN_REVIEWS)) {
-      if (generateFor(productId)) {
-        submitted++;
-      }
+    if (!running.compareAndSet(false, true)) {
+      throw new IllegalStateException("이미 AI 퀴즈를 만들고 있습니다. 잠시 후 다시 확인해주세요.");
     }
-    return submitted;
+    try {
+      int submitted = 0;
+      for (String productId : reviewMapper.getProductIdsReadyForQuiz(MIN_REVIEWS)) {
+        if (generateFor(productId)) {
+          submitted++;
+        }
+      }
+      return submitted;
+    } finally {
+      running.set(false);
+    }
   }
 
   boolean generateFor(String productId) {

@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -32,6 +33,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -142,6 +146,32 @@ class ReviewQuizGenerationServiceTest {
 
     verify(candidateService).submit(anyString(), argThat(c -> c != null && "K9-BD-01".equals(c.getProductId())),
         eq(List.of(3)));
+  }
+
+  @Test
+  void generateRefusesASecondRunWhileTheFirstIsStillWriting() throws Exception {
+    List<Review> reviews = reviews("FI-SW-01", 1, 2, 5);
+    when(reviewMapper.getProductIdsReadyForQuiz(3)).thenReturn(List.of("FI-SW-01"));
+    when(reviewMapper.getUnusedApprovedReviews("FI-SW-01", 100)).thenReturn(reviews);
+    CountDownLatch writing = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    when(writer.write("FI-SW-01", reviews)).thenAnswer(call -> {
+      writing.countDown();
+      release.await(5, TimeUnit.SECONDS);
+      return Optional.of(draft(List.of(1)));
+    });
+
+    CompletableFuture<Integer> first = CompletableFuture.supplyAsync(service::generate);
+    assertThat(writing.await(5, TimeUnit.SECONDS)).isTrue();
+
+    // a double click while Claude is still writing must not send the same reviews again
+    assertThatThrownBy(service::generate).isInstanceOf(IllegalStateException.class);
+
+    release.countDown();
+    assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(1);
+    // once the first run ends, the button works again
+    assertThat(service.generate()).isEqualTo(1);
+    verify(candidateService, times(2)).submit(anyString(), any(), anyList());
   }
 
   @Test
