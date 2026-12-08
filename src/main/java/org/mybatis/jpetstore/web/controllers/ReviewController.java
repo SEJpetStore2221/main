@@ -21,11 +21,13 @@ import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 @Controller
 @RequestMapping("/review")
@@ -38,12 +40,14 @@ public class ReviewController {
 
   @PostMapping("/add")
   public String addReview(@RequestParam("productId") String productId, @RequestParam("star") int star,
-      @RequestParam("content") String content, HttpSession session, Model model) {
+      @RequestParam("content") String content, @RequestParam(value = "csrf", defaultValue = "") String csrf,
+      HttpSession session, Model model) {
     AccountController.AccountSession accountSession = (AccountController.AccountSession) session
         .getAttribute("accountBean");
     if (accountSession == null || !accountSession.isAuthenticated()) {
       return "redirect:/account";
     }
+    checkCsrf(csrf, session);
     Review review = new Review();
     review.setProductId(productId);
     review.setStar(star);
@@ -64,12 +68,13 @@ public class ReviewController {
 
   @PostMapping("/delete")
   public String deleteReview(@RequestParam("reviewId") int reviewId, @RequestParam("productId") String productId,
-      HttpSession session, Model model) {
+      @RequestParam(value = "csrf", defaultValue = "") String csrf, HttpSession session, Model model) {
     AccountController.AccountSession accountSession = (AccountController.AccountSession) session
         .getAttribute("accountBean");
     if (accountSession == null || !accountSession.isAuthenticated()) {
       return "redirect:/account";
     }
+    checkCsrf(csrf, session);
     try {
       reviewService.deleteReview(reviewId, accountSession.getAccount().getUsername());
     } catch (IllegalArgumentException e) {
@@ -78,5 +83,12 @@ public class ReviewController {
     }
 
     return "redirect:/catalog/viewProduct?productId=" + productId;
+  }
+
+  /** The token is put in the session when the product page is shown. */
+  private static void checkCsrf(String csrf, HttpSession session) {
+    if (csrf.isEmpty() || !csrf.equals(session.getAttribute("reviewCsrf"))) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청을 다시 시도하세요.");
+    }
   }
 }

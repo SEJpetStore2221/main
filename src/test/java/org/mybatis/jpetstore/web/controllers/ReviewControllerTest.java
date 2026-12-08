@@ -16,7 +16,9 @@
 package org.mybatis.jpetstore.web.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -36,6 +38,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewControllerTest {
@@ -48,7 +51,7 @@ class ReviewControllerTest {
 
   @Test
   void addReviewRedirectsToProductPage() {
-    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", signedIn("j2ee"), new ExtendedModelMap());
+    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", "tok", signedIn("j2ee"), new ExtendedModelMap());
 
     assertThat(view).isEqualTo("redirect:/catalog/viewProduct?productId=FI-SW-01");
     verify(reviewService).addReview(any(Review.class));
@@ -56,7 +59,8 @@ class ReviewControllerTest {
 
   @Test
   void addReviewRequiresSignOn() {
-    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", new MockHttpSession(), new ExtendedModelMap());
+    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", "tok", new MockHttpSession(),
+        new ExtendedModelMap());
 
     assertThat(view).isEqualTo("redirect:/account");
     verify(reviewService, never()).addReview(any());
@@ -67,7 +71,7 @@ class ReviewControllerTest {
     doThrow(new IllegalArgumentException("리뷰는 구매자만 작성할 수 있습니다.")).when(reviewService).addReview(any());
     Model model = new ExtendedModelMap();
 
-    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", signedIn("j2ee"), model);
+    String view = reviewController.addReview("FI-SW-01", 5, "좋아요", "tok", signedIn("j2ee"), model);
 
     assertThat(view).isEqualTo("common/Error");
     assertThat(model.asMap().get("message")).isEqualTo("리뷰는 구매자만 작성할 수 있습니다.");
@@ -78,7 +82,7 @@ class ReviewControllerTest {
     doThrow(new DataIntegrityViolationException("fk_review_1")).when(reviewService).addReview(any());
     Model model = new ExtendedModelMap();
 
-    String view = reviewController.addReview("NOPE", 5, "없는 상품", signedIn("j2ee"), model);
+    String view = reviewController.addReview("NOPE", 5, "없는 상품", "tok", signedIn("j2ee"), model);
 
     assertThat(view).isEqualTo("common/Error");
     assertThat((String) model.asMap().get("message")).doesNotContain("fk_review_1");
@@ -88,9 +92,20 @@ class ReviewControllerTest {
   void addReviewShowsErrorPageWhenDuplicateSlipsThrough() {
     doThrow(new DuplicateKeyException("uk_review_product_user")).when(reviewService).addReview(any());
 
-    String view = reviewController.addReview("FI-SW-01", 5, "연타", signedIn("j2ee"), new ExtendedModelMap());
+    String view = reviewController.addReview("FI-SW-01", 5, "연타", "tok", signedIn("j2ee"), new ExtendedModelMap());
 
     assertThat(view).isEqualTo("common/Error");
+  }
+
+  @Test
+  void addAndDeleteRejectWrongCsrfToken() {
+    assertThatThrownBy(
+        () -> reviewController.addReview("FI-SW-01", 5, "좋아요", "bad", signedIn("j2ee"), new ExtendedModelMap()))
+            .isInstanceOf(ResponseStatusException.class);
+    assertThatThrownBy(() -> reviewController.deleteReview(1, "FI-SW-01", "", signedIn("j2ee"), new ExtendedModelMap()))
+        .isInstanceOf(ResponseStatusException.class);
+    verify(reviewService, never()).addReview(any());
+    verify(reviewService, never()).deleteReview(anyInt(), any());
   }
 
   private MockHttpSession signedIn(String username) {
@@ -98,6 +113,7 @@ class ReviewControllerTest {
     account.setUsername(username);
     MockHttpSession session = new MockHttpSession();
     session.setAttribute("accountBean", new AccountController.AccountSession(account, List.of(), true));
+    session.setAttribute("reviewCsrf", "tok");
     return session;
   }
 

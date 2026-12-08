@@ -65,7 +65,7 @@
 </div>
 
 <div id="PurchasedAnimals">
-    <h3>구매한 동물</h3>
+    <h3>퀴즈 기록</h3>
     <c:choose>
         <c:when test="${empty purchasedAnimals}">
             <p class="Empty">아직 구매한 동물이 없어요.</p>
@@ -94,6 +94,31 @@
         </c:otherwise>
     </c:choose>
 </div>
+    <div id="PurchasedAnimals" class="MyReviews">
+        <h3>내 후기</h3>
+        <c:choose>
+            <c:when test="${empty reviewProducts}">
+                <p class="Empty">동물을 구매하면 후기를 쓸 수 있어요.</p>
+            </c:when>
+            <c:otherwise>
+                <c:forEach var="animal" items="${reviewProducts}">
+                    <c:set var="mine" value="${myReviews[animal.productId]}" />
+                    <div class="Animal">
+                        <div class="AnimalName"><c:out value="${animal.productName}" /></div>
+                        <c:choose>
+                            <c:when test="${mine != null}">
+                                <div class="QuizSummary"><c:forEach begin="1" end="${mine.star}">★</c:forEach> <c:out value="${mine.content}" /></div>
+                                <span class="NoQuiz">${mine.createdAt.toLocalDate()} 작성</span>
+                            </c:when>
+                            <c:otherwise>
+                                <a class="QuizLink" href="${pageContext.request.contextPath}/catalog/viewProduct?productId=${animal.productId}#review-form">후기 쓰기 ›</a>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </c:forEach>
+            </c:otherwise>
+        </c:choose>
+    </div>
 </div>
 </div>
 

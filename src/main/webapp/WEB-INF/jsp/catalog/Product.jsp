@@ -70,6 +70,7 @@
                             <c:if test="${sessionScope.accountBean.authenticated
                                          and sessionScope.accountBean.account.username == review.userId}">
                                 <form method="post" action="${pageContext.request.contextPath}/review/delete">
+                                    <input type="hidden" name="csrf" value="${sessionScope.reviewCsrf}" />
                                     <input type="hidden" name="reviewId" value="${review.reviewId}" />
                                     <input type="hidden" name="productId" value="${product.productId}" />
                                     <button type="submit">삭제</button>
@@ -86,6 +87,7 @@
     <c:choose>
         <c:when test="${reviewWriteState == 'CAN_WRITE'}">
             <form method="post" action="${pageContext.request.contextPath}/review/add">
+                <input type="hidden" name="csrf" value="${sessionScope.reviewCsrf}" />
                 <input type="hidden" name="productId" value="${product.productId}" />
                 별점:
                 <select name="star">

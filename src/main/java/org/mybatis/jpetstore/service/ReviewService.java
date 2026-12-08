@@ -15,7 +15,9 @@
  */
 package org.mybatis.jpetstore.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Review;
@@ -50,6 +52,15 @@ public class ReviewService {
       ids.add(animal.getProductId());
     }
     return new java.util.ArrayList<>(ids);
+  }
+
+  /** productId → 내가 쓴 후기. 없으면 아직 쓸 수 있는 상품. */
+  public Map<String, Review> getReviewMapByUser(String userId) {
+    Map<String, Review> map = new HashMap<>();
+    for (Review review : reviewMapper.getReviewListByUser(userId)) {
+      map.put(review.getProductId(), review);
+    }
+    return map;
   }
 
   public Double getAverageStarByProduct(String productId) {
