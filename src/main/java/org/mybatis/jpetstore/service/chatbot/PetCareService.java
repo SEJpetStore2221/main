@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.ProductMatch;
@@ -33,7 +34,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * 동물 종류별 키우는 법 / 먹이 / 특징 / 잘 걸리는 병 질문에 답한다 ({@link PetCareGuide} 의 정보, 출처 링크 포함).
- * <p>
+ * <p>git
  * 어떤 동물인지는 질문 속 상품 이름(한국어/영어)으로 찾고, 없으면 "이 아이"처럼 지금 보는 상품을 가리킬 때만 그 상품을 쓴다. 동물을 특정하지 못하면 null 을 돌려주고, 호출하는 쪽이 일반 상품
  * 추천으로 넘긴다 (예: "키우기 쉬운 동물 추천해줘").
  */
@@ -72,6 +73,9 @@ public class PetCareService {
             "양치", "이빨", "탈피", "허물", "깃털", "헤어볼", "예방접종", "접종", "구충", "백점", "살모넬라", "물리면", "물렸", "독이있", "독사", "독성", "위험",
             "치명", "disease", "health"));
   }
+
+  /** "골든 리트리버 암", "암에 잘 걸려?"의 암. "암컷", "암수"는 아니다. 한 글자라 낱말 앞이 띄어져 있을 때만 본다. */
+  private static final Pattern CANCER = Pattern.compile("(^|[^가-힣])암(?![컷수석기호벽])|종양|혈관육종");
 
   /** "키우기 쉬운 강아지 추천해줘"처럼 종류 중에서 고르는 질문. 이런 질문은 종류 전체 정보를 늘어놓지 않고 상품 추천으로 넘긴다. */
   private static final List<String> CHOOSING_WORDS = List.of("추천", "어떤게", "어떤거", "어떤애가", "어떤동물이", "뭐가좋", "뭐가나", "뭘키우",
@@ -217,7 +221,7 @@ public class PetCareService {
     String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     List<Topic> topics = new ArrayList<>();
     for (Map.Entry<Topic, List<String>> entry : TOPIC_KEYWORDS.entrySet()) {
-      if (containsAny(normalized, entry.getValue())) {
+      if (containsAny(normalized, entry.getValue()) || entry.getKey() == Topic.HEALTH && mentionsCancer(question)) {
         topics.add(entry.getKey());
       }
     }
@@ -241,12 +245,20 @@ public class PetCareService {
     if (containsAny(normalized, CHOOSING_WORDS) || ChatbotService.wantsToBuy(question)) {
       return false;
     }
+    if (mentionsCancer(question)) {
+      return true;
+    }
     for (Topic topic : List.of(Topic.TRAITS, Topic.HEALTH, Topic.FOOD)) {
       if (containsAny(normalized, TOPIC_KEYWORDS.get(topic))) {
         return true;
       }
     }
     return false;
+  }
+
+  /** 질문에 병으로서의 "암"이 나오는지 (띄어쓰기를 지우기 전의 질문). */
+  static boolean mentionsCancer(String question) {
+    return question != null && CANCER.matcher(question.toLowerCase(Locale.ROOT)).find();
   }
 
   static boolean asksWhy(String question) {

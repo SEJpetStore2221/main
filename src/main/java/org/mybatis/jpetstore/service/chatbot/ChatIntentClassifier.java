@@ -228,7 +228,8 @@ public class ChatIntentClassifier {
     if (containsAny(priceText, PRICE_STOCK_KEYWORDS) || priceText.replace("얼마나", "").contains("얼마")) {
       return Intent.PRICE_STOCK;
     }
-    if (containsAny(normalized, PetCareService.INTENT_KEYWORDS) || containsAny(normalized, REASON_WORDS)) {
+    if (containsAny(normalized, PetCareService.INTENT_KEYWORDS) || containsAny(normalized, REASON_WORDS)
+        || PetCareService.mentionsCancer(message)) {
       return Intent.CARE;
     }
     return Intent.PRODUCT;
