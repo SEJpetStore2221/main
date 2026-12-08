@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,8 +39,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mybatis.jpetstore.domain.Item;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.ProductMatch;
+import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.mapper.ItemMapper;
 import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
+import org.mybatis.jpetstore.mapper.QuizMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ChatbotServiceTest {
@@ -55,6 +58,9 @@ class ChatbotServiceTest {
 
   @Mock
   private ClaudeAnswerWriter answerWriter;
+
+  @Mock
+  private QuizMapper quizMapper;
 
   @InjectMocks
   private ChatbotService service;
@@ -114,6 +120,26 @@ class ChatbotServiceTest {
     assertThat(reply.getProducts()).extracting(ProductMatch::getProductId).containsExactly("K9-PO-02");
     assertThat(reply.getReply()).contains("키우는 법이나 특징도 알려드릴까요?");
     assertThat(reply.getActions()).extracting(ChatAction::getMessage).containsExactly("푸들 키우는 법과 특징 알려줘");
+  }
+
+  @Test
+  void referenceHasFoodHealthAndQuizFacts() {
+    when(mapper.getAllProducts()).thenReturn(List.of(product("K9-BD-01", "DOGS", "Bulldog", "dog")));
+    Quiz quiz = new Quiz();
+    quiz.setQuestion("불독의 원산지는?");
+    quiz.setChoice1("영국");
+    quiz.setChoice2("멕시코");
+    quiz.setChoice3("일본");
+    quiz.setChoice4("이집트");
+    quiz.setAnswer(1);
+    quiz.setExplanation("불독은 영국에서 유래했습니다.");
+    when(quizMapper.getQuizListByProduct("K9-BD-01")).thenReturn(List.of(quiz));
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.PRODUCT), eq("불독 알려줘"),
+        argThat(reference -> reference.contains(" / 먹이: ") && reference.contains("단두종 기도 증후군")
+            && reference.contains("불독의 원산지는? → 영국 (불독은 영국에서 유래했습니다.)") && !reference.contains("멕시코"))))
+                .thenReturn(java.util.Optional.of("불독은 영국에서 유래한 순한 개예요."));
+
+    assertThat(service.answer("불독 알려줘").getReply()).startsWith("불독은 영국에서 유래한 순한 개예요.");
   }
 
   @Test

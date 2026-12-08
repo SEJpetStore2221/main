@@ -143,6 +143,14 @@ public class ChatIntentClassifier {
       "배송조회", "주문번호", "결제내역", "결제기록", "결제한", "내정보", "나의정보", "제정보", "내계정", "제계정", "계정정보", "회원정보", "내주소", "제주소", "내이메일",
       "제이메일", "내연락처", "제연락처", "내전화", "제전화", "내프로필", "제프로필", "myorder", "orderhistory");
 
+  /**
+   * "내가 뭘 샀어?", "제가 뭐뭐 구매했어요?", "언제 주문했지?"처럼 본인이 산 것을 묻는 말. "강아지 샀어요, 어떻게 키워요?"(키우는 법 질문)와 "어떤 강아지를 샀으면 좋겠어?"(추천)와 헷갈리지
+   * 않게, 무엇·언제를 묻는 말과 함께 있거나 "내가/제가"로 시작하는 과거형만 본다.
+   */
+  private static final Pattern MY_PURCHASE = Pattern
+      .compile("(뭐|뭘|무엇|무얼|어떤거|어떤걸|어떤것|언제|몇번|몇개|몇마리|얼마)[가-힣]{0,6}?(구매했|구입했|주문했|샀)(?!으면)"
+          + "|(내가|제가|나는|저는)[가-힣]{0,8}?(구매했|구입했|주문했|샀)(?!으면)");
+
   private static final List<String> CART_KEYWORDS = List.of("장바구니", "카트", "cart");
 
   /** "푸들 장바구니에 담아줘"는 내역이 아니라 담고 싶다는 뜻 → 가격/수량과 [장바구니 담기] 버튼을 보여준다. */
@@ -189,7 +197,7 @@ public class ChatIntentClassifier {
       return containsAny(normalized, ADD_TO_CART_WORDS) ? Intent.PRICE_STOCK : Intent.CART;
     }
     // 본인 구매 내역/정보 질문이 가장 구체적이라 먼저 본다 ("내가 산 푸들 퀴즈 결과" → 내 구매 내역)
-    if (containsAny(normalized, MY_ACCOUNT_KEYWORDS)) {
+    if (asksMyAccount(normalized)) {
       return Intent.MY_ACCOUNT;
     }
     // 후기를 먼저 본다: "퀴즈 후기 알려줘" 같은 질문은 후기 질문으로 보는 게 자연스럽다
@@ -214,13 +222,26 @@ public class ChatIntentClassifier {
     if (PetFoodSafety.isFoodSafetyQuestion(normalized)) {
       return Intent.FOOD_SAFETY;
     }
-    if (containsAny(normalized, PRICE_STOCK_KEYWORDS) || normalized.replace("얼마나", "").contains("얼마")) {
+    // "핀치 몇 마리 키워야 해?"는 남은 수량이 아니라 함께 키울 마리 수 질문
+    String priceText = containsAny(normalized, "키우", "키워", "키울", "같이", "함께") ? normalized.replace("몇마리", "")
+        : normalized;
+    if (containsAny(priceText, PRICE_STOCK_KEYWORDS) || priceText.replace("얼마나", "").contains("얼마")) {
       return Intent.PRICE_STOCK;
     }
     if (containsAny(normalized, PetCareService.INTENT_KEYWORDS) || containsAny(normalized, REASON_WORDS)) {
       return Intent.CARE;
     }
     return Intent.PRODUCT;
+  }
+
+  /** 본인 구매 내역/정보 질문인지. "내가 산책을 얼마나 시켜야 해?"의 "내가산"은 구매가 아니다. */
+  private static boolean asksMyAccount(String normalized) {
+    String text = normalized.replace("산책", "");
+    if (containsAny(text, MY_ACCOUNT_KEYWORDS)) {
+      return true;
+    }
+    // "제가 강아지 샀는데 어떻게 키워요?"는 키우는 법 질문
+    return MY_PURCHASE.matcher(text).find() && !containsAny(text, PetCareService.INTENT_KEYWORDS);
   }
 
   private static boolean isEmergency(String normalized) {

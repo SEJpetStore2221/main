@@ -29,6 +29,7 @@ import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.ProductMatch;
 import org.mybatis.jpetstore.mapper.ItemMapper;
 import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
+import org.mybatis.jpetstore.mapper.QuizMapper;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,13 +49,15 @@ public class ChatbotService {
   private final ProductEmbeddingMapper productEmbeddingMapper;
   private final ItemMapper itemMapper;
   private final ClaudeAnswerWriter answerWriter;
+  private final QuizMapper quizMapper;
 
   public ChatbotService(EmbeddingClient embeddingClient, ProductEmbeddingMapper productEmbeddingMapper,
-      ItemMapper itemMapper, ClaudeAnswerWriter answerWriter) {
+      ItemMapper itemMapper, ClaudeAnswerWriter answerWriter, QuizMapper quizMapper) {
     this.embeddingClient = embeddingClient;
     this.productEmbeddingMapper = productEmbeddingMapper;
     this.itemMapper = itemMapper;
     this.answerWriter = answerWriter;
+    this.quizMapper = quizMapper;
   }
 
   /** "사고 싶어", "입양하고 싶어"처럼 살 마음이 있는 질문 → 정보 버튼 대신 가격·재고 버튼을 보여준다. */
@@ -101,8 +104,10 @@ public class ChatbotService {
     String template = allProducts ? ChatbotMessages.OFF_TOPIC
         : !named.isEmpty() ? ChatbotMessages.NAMED_PRODUCTS : !byCategory.isEmpty()
             ? ChatbotMessages.categoryProducts(categoryLabels(categories)) : ChatbotMessages.PRODUCTS_FOUND;
-    String reply = answerWriter == null ? template : answerWriter
-        .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches), current)).orElse(template);
+    String reply = answerWriter == null ? template
+        : answerWriter
+            .write(ClaudeAnswerWriter.Task.PRODUCT, question, productReference(idsOf(matches), current, !allProducts))
+            .orElse(template);
     // 동물과 관계없는 질문이면 상품 대신 동물 질문을 하도록 안내한다
     if (ClaudeAnswerWriter.isOffTopic(reply) || reply.equals(ChatbotMessages.OFF_TOPIC)) {
       return withExampleQuestions(ChatbotMessages.OFF_TOPIC);
@@ -243,8 +248,13 @@ public class ChatbotService {
     return ChatReply.ok(reply).withActions(actions);
   }
 
-  /** Claude 에게 넘길 [참고 정보]: 찾은 상품의 이름, 분류, 설명, 특징/키우는 법 요약. */
-  private String productReference(List<String> productIds, boolean current) {
+  /**
+   * Claude 에게 넘길 [참고 정보]: 찾은 상품의 이름, 분류, 설명, 특징/키우는 법/먹이/건강 요약.
+   *
+   * @param withQuizFacts
+   *          구매 전 퀴즈의 정답과 해설도 넣을지. 상품 전체(16종)를 넘길 때는 너무 길어져 뺀다.
+   */
+  private String productReference(List<String> productIds, boolean current, boolean withQuizFacts) {
     Map<String, Product> products = KoreanProductNames.productsById(productEmbeddingMapper.getAllProducts());
     StringBuilder reference = new StringBuilder(
         current ? "질문의 '이거', '얘'가 가리키는 상품 (답에서는 '이 불독'처럼 상품 이름으로 부른다):" : "이 가게에서 질문과 관련 있다고 찾은 상품 (관련도 순):");
@@ -270,7 +280,13 @@ public class ChatbotService {
       }
       PetCareGuide.Entry entry = PetCareGuide.of(productId);
       if (entry != null) {
-        reference.append(" / 특징: ").append(entry.traits).append(" / 키우는 법: ").append(entry.care);
+        reference.append(" / 특징: ").append(entry.traits).append(" / 키우는 법: ").append(entry.care).append(" / 먹이: ")
+            .append(entry.food).append(" / 건강: ").append(entry.health);
+      }
+      String quizFacts = withQuizFacts ? QuizFacts.of(quizMapper, productId) : "";
+      if (!quizFacts.isEmpty()) {
+        reference.append("\n  ").append(QuizFacts.HEADING).append('\n')
+            .append(quizFacts.strip().replaceAll("(?m)^- ", "  - "));
       }
     }
     return reference.toString();

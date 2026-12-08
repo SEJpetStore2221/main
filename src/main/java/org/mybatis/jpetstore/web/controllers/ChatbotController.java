@@ -133,7 +133,7 @@ public class ChatbotController {
       case FOOD_SAFETY:
         return ResponseEntity.ok(petCareService.answerFoodSafety(message, productId));
       case QUIZ:
-        return ResponseEntity.ok(adoptionQuizService.start(signedInAccount(session)));
+        return ResponseEntity.ok(adoptionQuizService.answer(message, signedInAccount(session)));
       case REVIEW:
         return ResponseEntity.ok(reviewQuestionService.ask(productId, message, signedInAccount(session)));
       case PRICE_STOCK:

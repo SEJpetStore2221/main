@@ -28,6 +28,7 @@ import java.util.Set;
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.ProductMatch;
 import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
+import org.mybatis.jpetstore.mapper.QuizMapper;
 import org.springframework.stereotype.Service;
 
 /**
@@ -52,12 +53,29 @@ public class PetCareService {
   private static final Map<Topic, List<String>> TOPIC_KEYWORDS = new LinkedHashMap<>();
 
   static {
+    // 퀴즈에 나오는 돌봄 주제(화장실 개수, 물갈이, 겨울나기, 사회화 등)도 키우는 법 질문으로 본다
     TOPIC_KEYWORDS.put(Topic.CARE,
-        List.of("키우", "키울", "기르", "사육", "돌보", "돌봄", "관리", "환경", "수조", "어항", "케이지", "산책", "운동", "미용", "빗질", "care"));
-    TOPIC_KEYWORDS.put(Topic.FOOD, List.of("먹이", "사료", "밥", "먹", "식단", "간식", "영양", "food", "diet", "eat"));
-    TOPIC_KEYWORDS.put(Topic.TRAITS, List.of("특징", "성격", "습성", "수명", "몇살", "오래살", "얼마나살", "크기", "성질", "어떤동물", "어떤애"));
-    TOPIC_KEYWORDS.put(Topic.HEALTH, List.of("병", "질환", "유전", "건강", "아프", "걸리", "증상", "disease", "health"));
+        List.of("키우", "키울", "키워", "기르", "사육", "돌보", "돌봄", "관리", "환경", "수조", "어항", "케이지", "산책", "운동", "미용", "빗질", "빗어",
+            "털", "목욕", "발톱", "부리", "화장실", "모래", "스크래처", "물갈이", "물을갈", "수온", "온도", "습도", "조명", "uvb", "여과", "연못", "새장",
+            "횃대", "사육장", "격리", "합사", "겨울", "여름", "더위", "추위", "추워", "더워", "물놀이", "수영", "헤엄", "놀이", "장난감", "사회화", "훈련",
+            "교감", "혼자두", "분리불안", "만져", "만지", "안아", "care"));
+    TOPIC_KEYWORDS.put(Topic.FOOD,
+        List.of("먹이", "사료", "밥", "먹", "식단", "간식", "영양", "급여", "수분", "물을마", "food", "diet", "eat"));
+    TOPIC_KEYWORDS.put(Topic.TRAITS,
+        List.of("특징", "성격", "습성", "수명", "몇살", "몇년", "오래살", "얼마나살", "크기", "성질", "어떤동물", "어떤애", "원산지", "유래", "고향", "출신",
+            "어디서왔", "어느나라", "기원", "몸무게", "무게", "몸길이", "얼마나커", "얼마나크", "다자라", "털색", "색깔", "기억력", "지능", "똑똑", "영리",
+            "말을따라", "말을해", "말을잘", "이름이왜", "이름의유래", "원래했던", "원래하던", "하던일", "했던일"));
+    // 코골이, 출산처럼 품종의 체질을 묻는 말. 지금 아픈 증상("숨을 못 쉬어")은 의도 분류에서 응급으로 먼저 간다
+    TOPIC_KEYWORDS.put(Topic.HEALTH,
+        List.of("병", "질환", "유전", "건강", "아프", "걸리", "증상", "코골", "코를골", "코를많이골", "숨소리", "호흡", "출산", "임신", "새끼", "번식",
+            "교배", "제왕절개", "난청", "청력", "귀가안들", "결석", "탈구", "관절", "비만", "살찌", "살이찌", "체중", "피부", "눈물", "외이염", "귀청소", "치석",
+            "양치", "이빨", "탈피", "허물", "깃털", "헤어볼", "예방접종", "접종", "구충", "백점", "살모넬라", "물리면", "물렸", "독이있", "독사", "독성", "위험",
+            "치명", "disease", "health"));
   }
+
+  /** "키우기 쉬운 강아지 추천해줘"처럼 종류 중에서 고르는 질문. 이런 질문은 종류 전체 정보를 늘어놓지 않고 상품 추천으로 넘긴다. */
+  private static final List<String> CHOOSING_WORDS = List.of("추천", "어떤게", "어떤거", "어떤애가", "어떤동물이", "뭐가좋", "뭐가나", "뭘키우",
+      "뭐키우", "고르", "골라", "중에", "중에서", "비교", "쉬운", "초보", "입문", "제일", "가장");
 
   /** 의도 분류에 쓰는 키워드 (네 주제의 키워드 전부). */
   static final List<String> INTENT_KEYWORDS;
@@ -72,10 +90,13 @@ public class PetCareService {
 
   private final ProductEmbeddingMapper productEmbeddingMapper;
   private final ClaudeAnswerWriter answerWriter;
+  private final QuizMapper quizMapper;
 
-  public PetCareService(ProductEmbeddingMapper productEmbeddingMapper, ClaudeAnswerWriter answerWriter) {
+  public PetCareService(ProductEmbeddingMapper productEmbeddingMapper, ClaudeAnswerWriter answerWriter,
+      QuizMapper quizMapper) {
     this.productEmbeddingMapper = productEmbeddingMapper;
     this.answerWriter = answerWriter;
+    this.quizMapper = quizMapper;
   }
 
   /** 동물을 특정하지 못했으면 null. */
@@ -88,6 +109,15 @@ public class PetCareService {
     List<String> productIds = new ArrayList<>(KoreanProductNames.findMentioned(question, names));
     if (productIds.isEmpty() && currentProductId != null && ChatbotService.refersToCurrentProduct(question)) {
       productIds.add(currentProductId);
+    }
+    // "고양이 평균 수명", "강아지 잘 걸리는 병"처럼 종류만 말했으면 그 종류의 동물 모두 (고르는 질문은 상품 추천으로)
+    if (productIds.isEmpty() && asksAboutKind(question)) {
+      List<String> categories = KoreanProductNames.findMentionedCategories(question);
+      for (Product product : products.values()) {
+        if (categories.contains(product.getCategoryId())) {
+          productIds.add(product.getProductId());
+        }
+      }
     }
 
     List<Topic> topics = topicsOf(question);
@@ -119,6 +149,10 @@ public class PetCareService {
       }
       if (toxic != null) {
         reference.append(toxic).append('\n');
+      }
+      String quizFacts = QuizFacts.of(quizMapper, productId);
+      if (!quizFacts.isEmpty()) {
+        reference.append(QuizFacts.HEADING).append('\n').append(quizFacts);
       }
       if (group != null && topics.contains(Topic.FOOD)) {
         sources.addAll(PetFoodSafety.sourcesOf(group));
@@ -196,6 +230,23 @@ public class PetCareService {
       }
     }
     return topics.isEmpty() ? List.of(Topic.values()) : topics;
+  }
+
+  /**
+   * 종류(강아지, 고양이 등)에 대한 사실을 묻는지: 수명·특징·먹이·건강처럼 주제가 분명하고, 그 종류 중에서 고르는 질문이 아닐 때. "강아지 키우는 법"처럼 돌봄만 물으면 종류 전체가 아니라 상품 추천
+   * 쪽에서 가까운 동물로 답한다.
+   */
+  static boolean asksAboutKind(String question) {
+    String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    if (containsAny(normalized, CHOOSING_WORDS) || ChatbotService.wantsToBuy(question)) {
+      return false;
+    }
+    for (Topic topic : List.of(Topic.TRAITS, Topic.HEALTH, Topic.FOOD)) {
+      if (containsAny(normalized, TOPIC_KEYWORDS.get(topic))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static boolean asksWhy(String question) {
