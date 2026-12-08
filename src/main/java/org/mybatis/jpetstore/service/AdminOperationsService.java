@@ -31,6 +31,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdminOperationsService {
+  /** Largest stock an admin can enter. */
+  private static final int MAX_QUANTITY = 1000000;
+
   private final AdminOperationsMapper mapper;
   private final AdminAccessService access;
 
@@ -75,9 +78,9 @@ public class AdminOperationsService {
   }
 
   public List<?> list(boolean orders, Map<String, Object> filter, int page) {
-    if (page < 1 || page > 1000000)
+    if (page < 1 || page > AdminModerationRules.MAX_PAGE)
       throw error(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
-    filter.put("offset", (page - 1) * 20);
+    filter.put("offset", (page - 1) * AdminModerationRules.PAGE_SIZE);
     return orders ? mapper.orders(filter) : mapper.inventory(filter);
   }
 
@@ -121,7 +124,7 @@ public class AdminOperationsService {
     String current = mapper.order(id).getStatus();
     if (!current.equals(expected))
       throw error(HttpStatus.CONFLICT, "다른 관리자가 주문 상태를 변경했습니다. 최신 상태를 확인하세요.");
-    if (!((current.equals("P") && next.equals("S")) || (current.equals("S") && next.equals("D"))))
+    if (!isNextStatus(current, next))
       throw error(HttpStatus.BAD_REQUEST, "배송 준비 → 배송 중 → 배송 완료 순서로 변경할 수 있습니다.");
     if (mapper.changeOrder(id, next) != 1)
       throw error(HttpStatus.CONFLICT, "주문 상태가 변경되었습니다.");
@@ -132,7 +135,7 @@ public class AdminOperationsService {
   public void changeStock(String user, String id, long expected, int qty, String reason) {
     access.requireAdmin(user);
     reason = reason(reason);
-    if (qty < 0 || qty > 1000000 || expected < 0)
+    if (qty < 0 || qty > MAX_QUANTITY || expected < 0)
       throw error(HttpStatus.BAD_REQUEST, "수량은 0~1,000,000 범위로 입력하세요.");
     Map<String, Object> row = mapper.lockStock(id);
     if (row == null)
@@ -146,6 +149,11 @@ public class AdminOperationsService {
     if (mapper.changeStock(id, qty, expected) != 1)
       throw error(HttpStatus.CONFLICT, "재고가 변경되었습니다.");
     mapper.stockEvent(id, old, qty, user, reason);
+  }
+
+  /** Orders move only forward: P (배송 준비) → S (배송 중) → D (배송 완료). */
+  private static boolean isNextStatus(String current, String next) {
+    return ("P".equals(current) && "S".equals(next)) || ("S".equals(current) && "D".equals(next));
   }
 
   private String reason(String reason) {

@@ -15,6 +15,8 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -391,10 +393,10 @@ final class PetFoodSafety {
 
     List<ChatLink> linkList = new ArrayList<>();
     if (toHospital) {
-      linkList.add(new ChatLink(ChatbotMessages.LINK_FIND_HOSPITAL, ChatbotMessages.FIND_HOSPITAL_URL));
+      linkList.add(ChatLink.FIND_HOSPITAL);
     }
     linkList.addAll(links.values());
-    return new ChatReply("ok", reply.toString(), null, null, linkList);
+    return ChatReply.okWithLinks(reply.toString(), linkList);
   }
 
   /** 같은 출처는 한 번만 (주소 기준). */
@@ -402,15 +404,6 @@ final class PetFoodSafety {
     for (ChatLink link : sources) {
       links.putIfAbsent(link.getUrl(), link);
     }
-  }
-
-  private static boolean containsAny(String text, List<String> keywords) {
-    for (String keyword : keywords) {
-      if (text.contains(keyword)) {
-        return true;
-      }
-    }
-    return false;
   }
 
 }

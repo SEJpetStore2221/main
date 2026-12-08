@@ -16,7 +16,6 @@
 package org.mybatis.jpetstore.web.controllers;
 
 import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.service.AdminAccessService;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -38,13 +37,7 @@ public class AdminNavigationAdvice {
   public boolean adminAccess(HttpServletRequest request) {
     if (Boolean.TRUE.equals(request.getAttribute("adminAccess")))
       return true;
-    HttpSession session = request.getSession(false);
-    if (session == null)
-      return false;
-    Object value = session.getAttribute("accountBean");
-    if (!(value instanceof AccountController.AccountSession))
-      return false;
-    AccountController.AccountSession account = (AccountController.AccountSession) value;
-    return account.isAuthenticated() && service.isAdmin(account.getAccount().getUsername());
+    String username = AccountController.getSignedInUsername(request.getSession(false));
+    return username != null && service.isAdmin(username);
   }
 }

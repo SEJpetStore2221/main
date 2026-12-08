@@ -15,11 +15,15 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.mybatis.jpetstore.domain.Product;
 import org.mybatis.jpetstore.domain.ProductMatch;
@@ -79,12 +83,8 @@ public class PetCareService {
     if (question == null || question.isBlank()) {
       return null;
     }
-    Map<String, Product> products = new LinkedHashMap<>();
-    Map<String, String> names = new LinkedHashMap<>();
-    for (Product product : productEmbeddingMapper.getAllProducts()) {
-      products.put(product.getProductId(), product);
-      names.put(product.getProductId(), product.getName());
-    }
+    Map<String, Product> products = KoreanProductNames.productsById(productEmbeddingMapper.getAllProducts());
+    Map<String, String> names = KoreanProductNames.englishNamesOf(products.values());
     List<String> productIds = new ArrayList<>(KoreanProductNames.findMentioned(question, names));
     if (productIds.isEmpty() && currentProductId != null && ChatbotService.refersToCurrentProduct(question)) {
       productIds.add(currentProductId);
@@ -125,11 +125,7 @@ public class PetCareService {
       }
       Product product = products.get(productId);
       if (product != null) {
-        ProductMatch match = new ProductMatch();
-        match.setProductId(productId);
-        match.setCategoryId(product.getCategoryId());
-        match.setName(product.getName());
-        productLinks.add(match);
+        productLinks.add(ProductMatch.of(product));
       }
       sources.addAll(entry.sources);
     }
@@ -148,7 +144,7 @@ public class PetCareService {
     if (ClaudeAnswerWriter.isSafety(answer)) {
       return SupportAnswers.safety(answer);
     }
-    return new ChatReply("ok", answer + "\n\n" + ChatbotMessages.CARE_DISCLAIMER, productLinks, null, sources);
+    return new ChatReply(ChatReply.OK, answer + "\n\n" + ChatbotMessages.CARE_DISCLAIMER, productLinks, null, sources);
   }
 
   /**
@@ -157,16 +153,13 @@ public class PetCareService {
    */
   public ChatReply answerFoodSafety(String question, String currentProductId) {
     String animalText = PetFoodSafety.withoutFoodWords(question);
-    Map<String, String> names = new LinkedHashMap<>();
-    for (Product product : productEmbeddingMapper.getAllProducts()) {
-      names.put(product.getProductId(), product.getName());
-    }
+    Map<String, String> names = KoreanProductNames.englishNamesOf(productEmbeddingMapper.getAllProducts());
     List<String> productIds = new ArrayList<>(KoreanProductNames.findMentioned(animalText, names));
     if (productIds.isEmpty() && currentProductId != null && ChatbotService.refersToCurrentProduct(question)) {
       productIds.add(currentProductId);
     }
     List<PetFoodSafety.Target> targets = new ArrayList<>();
-    java.util.Set<PetFoodSafety.Group> covered = java.util.EnumSet.noneOf(PetFoodSafety.Group.class);
+    Set<PetFoodSafety.Group> covered = EnumSet.noneOf(PetFoodSafety.Group.class);
     for (String productId : productIds) {
       PetFoodSafety.Target target = PetFoodSafety.Target.ofProduct(productId);
       if (target != null) {
@@ -190,11 +183,8 @@ public class PetCareService {
     String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     List<Topic> topics = new ArrayList<>();
     for (Map.Entry<Topic, List<String>> entry : TOPIC_KEYWORDS.entrySet()) {
-      for (String keyword : entry.getValue()) {
-        if (normalized.contains(keyword)) {
-          topics.add(entry.getKey());
-          break;
-        }
+      if (containsAny(normalized, entry.getValue())) {
+        topics.add(entry.getKey());
       }
     }
     // "왜 키우기 좋아?" → 근거가 되는 특징과 키우는 법
@@ -210,25 +200,16 @@ public class PetCareService {
 
   static boolean asksWhy(String question) {
     String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-    for (String word : ChatIntentClassifier.REASON_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
+    return containsAny(normalized, ChatIntentClassifier.REASON_WORDS);
   }
 
   private static String textOf(PetCareGuide.Entry entry, Topic topic) {
-    switch (topic) {
-      case CARE:
-        return entry.care;
-      case FOOD:
-        return entry.food;
-      case TRAITS:
-        return entry.traits;
-      default:
-        return entry.health;
-    }
+    return switch (topic) {
+      case CARE -> entry.care;
+      case FOOD -> entry.food;
+      case TRAITS -> entry.traits;
+      case HEALTH -> entry.health;
+    };
   }
 
 }

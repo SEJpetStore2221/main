@@ -102,12 +102,9 @@ public class CatalogController {
       model.addAttribute("product", product);
       model.addAttribute("reviewList", reviewList);
       model.addAttribute("averageStar", averageStar);
-      AdminPageSupport.csrf(session, "reviewCsrf");
+      AdminPageSupport.csrf(session, ReviewController.REVIEW_CSRF);
 
-      AccountController.AccountSession accountSession = (AccountController.AccountSession) session
-          .getAttribute("accountBean");
-      String username = accountSession != null && accountSession.isAuthenticated()
-          ? accountSession.getAccount().getUsername() : null;
+      String username = AccountController.getSignedInUsername(session);
       model.addAttribute("reviewWriteState", reviewService.getWriteState(username, productId));
     }
     return "catalog/Product";

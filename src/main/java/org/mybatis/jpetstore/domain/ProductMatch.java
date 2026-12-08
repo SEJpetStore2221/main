@@ -29,6 +29,22 @@ public class ProductMatch implements Serializable {
   private String name;
   private double similarity;
 
+  /**
+   * 상품 카드로 보여줄 상품 (유사도 0). 검색 없이 고른 상품을 답변에 붙일 때 쓴다.
+   *
+   * @param product
+   *          상품
+   *
+   * @return 상품 번호, 카테고리, 이름을 채운 결과
+   */
+  public static ProductMatch of(Product product) {
+    ProductMatch match = new ProductMatch();
+    match.setProductId(product.getProductId());
+    match.setCategoryId(product.getCategoryId());
+    match.setName(product.getName());
+    return match;
+  }
+
   public String getProductId() {
     return productId;
   }

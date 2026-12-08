@@ -49,7 +49,7 @@ public class AdminQuizGenerationController {
     if (user == null) {
       return "redirect:/account";
     }
-    if (!csrf.equals(session.getAttribute("adminQuizCsrf"))) {
+    if (!csrf.equals(session.getAttribute(AdminQuizController.QUIZ_CSRF))) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청을 다시 시도하세요.");
     }
     adminQuizService.requireAdmin(user);
@@ -70,11 +70,6 @@ public class AdminQuizGenerationController {
   }
 
   private String username(HttpSession session) {
-    Object value = session.getAttribute("accountBean");
-    if (!(value instanceof AccountController.AccountSession)) {
-      return null;
-    }
-    AccountController.AccountSession account = (AccountController.AccountSession) value;
-    return account.isAuthenticated() ? account.getAccount().getUsername() : null;
+    return AccountController.getSignedInUsername(session);
   }
 }

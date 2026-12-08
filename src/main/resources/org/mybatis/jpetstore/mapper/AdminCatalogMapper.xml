@@ -32,16 +32,12 @@
   LIMIT 20 OFFSET #{offset}
  </select>
  <select id="countProducts" resultType="int">SELECT count(*) FROM product p <include refid="productFilter"/></select>
- <select id="product" resultType="map">SELECT productid AS "productId",name,category,descn AS description,active,version,
+ <sql id="selectProduct">SELECT productid AS "productId",name,category,descn AS description,active,version,
  content_version AS "contentVersion",quiz_review_required AS "quizReviewRequired",
- (SELECT count(*) FROM quiz q WHERE q.productid=product.productid AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0
- AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)) AS "baseQuizCount"
- FROM product WHERE productid=#{value}</select>
- <select id="lockProduct" resultType="map">SELECT productid AS "productId",name,category,descn AS description,active,version,
- content_version AS "contentVersion",quiz_review_required AS "quizReviewRequired",
- (SELECT count(*) FROM quiz q WHERE q.productid=product.productid AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0
- AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)) AS "baseQuizCount"
- FROM product WHERE productid=#{value} FOR UPDATE</select>
+ <include refid="org.mybatis.jpetstore.mapper.QuizMapper.baseQuizCount"><property name="productIdColumn" value="product.productid"/></include> AS "baseQuizCount"
+ FROM product WHERE productid=#{value}</sql>
+ <select id="product" resultType="map"><include refid="selectProduct"/></select>
+ <select id="lockProduct" resultType="map"><include refid="selectProduct"/> FOR UPDATE</select>
  <select id="options" resultType="map">
   SELECT i.itemid AS "itemId",i.attr1 AS label,i.listprice AS price,v.qty FROM item i JOIN inventory v ON v.itemid=i.itemid
   WHERE i.productid=#{value} ORDER BY i.itemid

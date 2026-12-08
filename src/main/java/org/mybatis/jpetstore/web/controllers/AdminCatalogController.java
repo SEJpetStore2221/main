@@ -15,6 +15,7 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import javax.servlet.http.HttpSession;
@@ -25,7 +26,11 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -39,13 +44,10 @@ public class AdminCatalogController {
   }
 
   private String user(HttpSession s) {
-    Object b = s.getAttribute("accountBean");
-    if (b instanceof AccountController.AccountSession) {
-      AccountController.AccountSession a = (AccountController.AccountSession) b;
-      if (a.isAuthenticated())
-        return a.getAccount().getUsername();
-    }
-    throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    String username = AccountController.getSignedInUsername(s);
+    if (username == null)
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    return username;
   }
 
   private void context(HttpSession s, Model m, Map<String, String> p) {
@@ -58,15 +60,8 @@ public class AdminCatalogController {
     AdminPageSupport.csrf(s, "adminCatalogCsrf");
   }
 
-  private int page(Map<String, String> p) {
-    try {
-      int n = Integer.parseInt(p.getOrDefault("page", "1"));
-      if (n < 1 || n > 1000000)
-        throw new NumberFormatException();
-      return n;
-    } catch (NumberFormatException ex) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
-    }
+  private static int page(Map<String, String> p) {
+    return AdminPageSupport.pageNumber(p, "page");
   }
 
   @GetMapping
@@ -159,7 +154,7 @@ public class AdminCatalogController {
     service.requireAdmin(user(s));
     if (p.get("csrf") == null || !p.get("csrf").equals(s.getAttribute("adminCatalogCsrf")))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-    Map<String, String> filters = new java.util.HashMap<>(p);
+    Map<String, String> filters = new HashMap<>(p);
     filters.put("category", p.getOrDefault("filterCategory", ""));
     service.filter(user(s), filters);
     page(p);

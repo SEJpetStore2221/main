@@ -21,7 +21,7 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.AdminStockMapper">
 
-  <select id="getStockWithSales" resultType="org.mybatis.jpetstore.domain.StockStatus">
+  <select id="getStockWithSales" resultType="StockStatus">
     SELECT
       I.ITEMID AS itemId,
       I.PRODUCTID AS productId,

@@ -18,6 +18,7 @@ package org.mybatis.jpetstore.service;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Review;
@@ -47,11 +48,8 @@ public class ReviewService {
 
   /** 회원이 구매한 동물의 상품 ID (중복 없이). */
   public List<String> getPurchasedProductIds(String userId) {
-    java.util.Set<String> ids = new java.util.LinkedHashSet<>();
-    for (PurchasedAnimal animal : quizService.getPurchasedAnimalList(userId)) {
-      ids.add(animal.getProductId());
-    }
-    return new java.util.ArrayList<>(ids);
+    return quizService.getPurchasedAnimalList(userId).stream().map(PurchasedAnimal::getProductId).distinct()
+        .collect(Collectors.toList());
   }
 
   /** productId → 내가 쓴 후기. 없으면 아직 쓸 수 있는 상품. */
@@ -68,12 +66,8 @@ public class ReviewService {
   }
 
   public boolean hasPurchased(String userId, String productId) {
-    for (PurchasedAnimal animal : quizService.getPurchasedAnimalList(userId)) {
-      if (animal.getProductId().equals(productId)) {
-        return true;
-      }
-    }
-    return false;
+    return quizService.getPurchasedAnimalList(userId).stream()
+        .anyMatch(animal -> animal.getProductId().equals(productId));
   }
 
   @Transactional

@@ -18,11 +18,17 @@
 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="org.mybatis.jpetstore.mapper.AdminQuizMapper">
+ <!-- The approved candidate (q, m) is published as the quiz row (pub, published) and that row still has its content. -->
+ <sql id="approvedPublication">
+  m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question
+  and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4
+  and published.answer=q.answer and published.explanation=q.explanation
+ </sql>
  <sql id="selectCandidate">
   select q.generation_request_id as generationRequestId,q.generation_payload_hash as generationPayloadHash,
    pub.quizid as publishedQuizId,
  q.product_content_version != p.content_version as productChanged,p.descn as currentProductDescription,
-   case when q.product_content_version=p.content_version and m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation then true else false end as publicationCurrent,
+   case when q.product_content_version=p.content_version and <include refid="approvedPublication"/> then true else false end as publicationCurrent,
    q.candidateid, q.productid, p.name as productName, q.question,
    q.choice1,q.choice2,q.choice3,q.choice4,q.answer,q.explanation,q.created_at as createdAt,
    m.reviewed_at as reviewedAt,m.reviewed_by as reviewedBy,m.rejection_reason as rejectionReason,
@@ -104,7 +110,7 @@
  <select id="getEligiblePublishedQuizIds" resultType="int" flushCache="true" useCache="false">
   select published.quizid from review_ai_quiz q join product p on p.productid=q.productid join quiz_moderation m on m.candidateid=q.candidateid
   join review_ai_quiz_publication pub on pub.candidateid=q.candidateid join quiz published on published.quizid=pub.quizid
-  where q.productid=#{value} and <include refid="currentCandidate"/> and m.is_approved=1 and m.version=pub.candidate_version and published.productid=q.productid and published.question=q.question and published.choice1=q.choice1 and published.choice2=q.choice2 and published.choice3=q.choice3 and published.choice4=q.choice4 and published.answer=q.answer and published.explanation=q.explanation
+  where q.productid=#{value} and <include refid="currentCandidate"/> and <include refid="approvedPublication"/>
   order by q.candidateid
  </select>
 

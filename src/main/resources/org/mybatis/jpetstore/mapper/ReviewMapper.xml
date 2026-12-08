@@ -21,27 +21,29 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.ReviewMapper">
 
+  <sql id="reviewColumns">REVIEWID, PRODUCTID, USERID, STAR, CONTENT, CREATEDAT</sql>
+
+  <!-- Approved reviews (R) that no AI quiz has been generated from yet. -->
+  <sql id="unusedApprovedReviews">
+    FROM REVIEW R JOIN REVIEW_MODERATION M
+    ON M.REVIEWID = R.REVIEWID
+    AND M.IS_APPROVED = 1
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM REVIEW_AI_QUIZ_SOURCE S
+      WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
+    )
+  </sql>
+
   <select id="getReviewListByProduct" resultType="Review">
-    SELECT
-      REVIEWID,
-      PRODUCTID,
-      USERID,
-      STAR,
-      CONTENT,
-      CREATEDAT
+    SELECT <include refid="reviewColumns"/>
     FROM REVIEW
     WHERE PRODUCTID = #{value}
     ORDER BY CREATEDAT DESC
   </select>
 
   <select id="getReviewListByUser" resultType="Review">
-    SELECT
-      REVIEWID,
-      PRODUCTID,
-      USERID,
-      STAR,
-      CONTENT,
-      CREATEDAT
+    SELECT <include refid="reviewColumns"/>
     FROM REVIEW
     WHERE USERID = #{value}
     ORDER BY CREATEDAT DESC
@@ -54,13 +56,7 @@
   </select>
 
   <select id="getReview" resultType="Review">
-    SELECT
-      REVIEWID,
-      PRODUCTID,
-      USERID,
-      STAR,
-      CONTENT,
-      CREATEDAT
+    SELECT <include refid="reviewColumns"/>
     FROM REVIEW
     WHERE REVIEWID = #{value}
   </select>
@@ -82,36 +78,16 @@
   </delete>
 
   <select id="getUnusedApprovedReviews" resultType="Review">
-    SELECT
-        R.REVIEWID,
-        R.PRODUCTID,
-        R.USERID,
-        R.STAR,
-        R.CONTENT,
-        R.CREATEDAT
-    FROM REVIEW R JOIN REVIEW_MODERATION M
-    ON M.REVIEWID = R.REVIEWID
-    AND M.IS_APPROVED = 1
-    WHERE R.PRODUCTID = #{productId}
-    AND NOT EXISTS (
-      SELECT 1
-      FROM REVIEW_AI_QUIZ_SOURCE S
-      WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
-      )
+    SELECT R.REVIEWID, R.PRODUCTID, R.USERID, R.STAR, R.CONTENT, R.CREATEDAT
+    <include refid="unusedApprovedReviews"/>
+    AND R.PRODUCTID = #{productId}
     ORDER BY R.CREATEDAT, R.REVIEWID
     LIMIT #{limit}
   </select>
 
   <select id="getProductIdsReadyForQuiz" resultType="String">
     SELECT R.PRODUCTID
-    FROM REVIEW R JOIN REVIEW_MODERATION M
-    ON M.REVIEWID = R.REVIEWID
-    AND M.IS_APPROVED = 1
-    WHERE NOT EXISTS (
-        SELECT *
-        FROM REVIEW_AI_QUIZ_SOURCE S
-        WHERE S.ORIGINAL_REVIEWID = R.REVIEWID
-    )
+    <include refid="unusedApprovedReviews"/>
     GROUP BY R.PRODUCTID
     HAVING COUNT(*) >= #{value}
     ORDER BY R.PRODUCTID

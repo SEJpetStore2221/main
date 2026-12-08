@@ -20,16 +20,23 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.mybatis.jpetstore.domain.PurchasedAnimal;
 import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.domain.QuizResult;
 import org.mybatis.jpetstore.mapper.QuizMapper;
 import org.mybatis.jpetstore.mapper.QuizResultMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Picks the pre-purchase quiz questions for the animals in a cart.
@@ -40,18 +47,21 @@ public class QuizService {
   /** Number of questions asked about each animal (product) in the cart. */
   public static final int QUESTIONS_PER_ANIMAL = 3;
 
+  /** Most review-based questions added for each animal. */
+  public static final int REVIEW_QUESTIONS_PER_ANIMAL = 1;
+
   private final QuizMapper quizMapper;
   private final QuizResultMapper quizResultMapper;
   private ReviewQuizCandidateService reviewQuizCandidates;
 
-  @org.springframework.beans.factory.annotation.Autowired
-  public void setReviewQuizCandidates(ReviewQuizCandidateService value) {
-    reviewQuizCandidates = value;
-  }
-
   public QuizService(QuizMapper quizMapper, QuizResultMapper quizResultMapper) {
     this.quizMapper = quizMapper;
     this.quizResultMapper = quizResultMapper;
+  }
+
+  @Autowired
+  public void setReviewQuizCandidates(ReviewQuizCandidateService reviewQuizCandidates) {
+    this.reviewQuizCandidates = reviewQuizCandidates;
   }
 
   public List<Quiz> getQuizListByProduct(String productId) {
@@ -90,14 +100,16 @@ public class QuizService {
     List<Quiz> picked = new ArrayList<>();
     for (String productId : productIds) {
       List<Quiz> quizList = quizMapper.getQuizListByProduct(productId);
-      if (quizList.size() < QUESTIONS_PER_ANIMAL)
-        throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
-            "기본 퀴즈가 3개 이상 준비되지 않은 상품이 있습니다.");
+      if (quizList.size() < QUESTIONS_PER_ANIMAL) {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "기본 퀴즈가 3개 이상 준비되지 않은 상품이 있습니다.");
+      }
       Map<Integer, Integer> askedCounts = getAskedCounts(username, productId);
       picked.addAll(pickLeastAsked(quizList, askedCounts, QUESTIONS_PER_ANIMAL));
-      if (reviewQuizCandidates != null)
+      if (reviewQuizCandidates != null) {
         reviewQuizCandidates.publishApprovedByProduct(productId);
-      picked.addAll(pickLeastAsked(quizMapper.getReviewQuizListByProduct(productId), askedCounts, 1));
+      }
+      picked.addAll(
+          pickLeastAsked(quizMapper.getReviewQuizListByProduct(productId), askedCounts, REVIEW_QUESTIONS_PER_ANIMAL));
     }
     return picked;
   }
@@ -148,39 +160,63 @@ public class QuizService {
     return quizResultMapper.getQuizResultList(username, orderId, productId);
   }
 
-  public void validateForCheckout(java.util.Set<String> products, List<QuizResult> results) {
-    if (products.isEmpty() || results.isEmpty())
+  /**
+   * Checks the quiz the buyer solved still fits the order: every product has exactly {@link #QUESTIONS_PER_ANIMAL}
+   * current base questions and at most {@link #REVIEW_QUESTIONS_PER_ANIMAL} current review-based question, and no
+   * question changed since it was asked. The questions are locked until the order is saved.
+   *
+   * @param products
+   *          the product ids in the order
+   * @param results
+   *          the quiz results of the order
+   */
+  public void validateForCheckout(Set<String> products, List<QuizResult> results) {
+    if (products.isEmpty() || results.isEmpty()) {
       throw new InvalidCheckoutQuizException("구매 전 퀴즈를 다시 풀어 주세요.");
-    java.util.Set<Integer> seen = new java.util.HashSet<>();
-    if (!products.equals(results.stream().map(QuizResult::getProductId).collect(java.util.stream.Collectors.toSet())))
-      throw invalidQuiz();
-    for (String product : products) {
-      java.util.Set<Integer> base = quizMapper.getQuizListByProduct(product).stream().map(Quiz::getQuizId)
-          .collect(java.util.stream.Collectors.toSet());
-      int basic = 0, ai = 0;
-      for (QuizResult result : results)
-        if (product.equals(result.getProductId())) {
-          if (!seen.add(result.getQuizId()))
-            throw invalidQuiz();
-          if (reviewQuizCandidates != null)
-            reviewQuizCandidates.lockForCheckout(result.getQuizId());
-          Quiz current = quizMapper.lockQuiz(result.getQuizId());
-          if (current == null || !product.equals(current.getProductId())
-              || !java.util.Objects.equals(current.getQuestion(), result.getQuestion())
-              || !current.getChoices().equals(result.getChoices()) || current.getAnswer() != result.getAnswer()
-              || !java.util.Objects.equals(current.getExplanation(), result.getExplanation()))
-            throw invalidQuiz();
-          if (base.contains(result.getQuizId()))
-            basic++;
-          else if (quizMapper.getReviewQuizListByProduct(product).stream()
-              .anyMatch(q -> q.getQuizId() == result.getQuizId()))
-            ai++;
-          else
-            throw invalidQuiz();
-        }
-      if (basic != QUESTIONS_PER_ANIMAL || ai > 1)
-        throw invalidQuiz();
     }
+    Set<Integer> seen = new HashSet<>();
+    if (!products.equals(results.stream().map(QuizResult::getProductId).collect(Collectors.toSet()))) {
+      throw invalidQuiz();
+    }
+    for (String product : products) {
+      Set<Integer> base = quizMapper.getQuizListByProduct(product).stream().map(Quiz::getQuizId)
+          .collect(Collectors.toSet());
+      int basic = 0;
+      int review = 0;
+      for (QuizResult result : results) {
+        if (!product.equals(result.getProductId())) {
+          continue;
+        }
+        if (!seen.add(result.getQuizId())) {
+          throw invalidQuiz();
+        }
+        if (reviewQuizCandidates != null) {
+          reviewQuizCandidates.lockForCheckout(result.getQuizId());
+        }
+        if (!isUnchanged(quizMapper.lockQuiz(result.getQuizId()), product, result)) {
+          throw invalidQuiz();
+        }
+        if (base.contains(result.getQuizId())) {
+          basic++;
+        } else if (quizMapper.getReviewQuizListByProduct(product).stream()
+            .anyMatch(quiz -> quiz.getQuizId() == result.getQuizId())) {
+          review++;
+        } else {
+          throw invalidQuiz();
+        }
+      }
+      if (basic != QUESTIONS_PER_ANIMAL || review > REVIEW_QUESTIONS_PER_ANIMAL) {
+        throw invalidQuiz();
+      }
+    }
+  }
+
+  /** Whether the stored question is still the product's and reads the same as when the buyer solved it. */
+  private static boolean isUnchanged(Quiz current, String product, QuizResult result) {
+    return current != null && product.equals(current.getProductId())
+        && Objects.equals(current.getQuestion(), result.getQuestion())
+        && current.getChoices().equals(result.getChoices()) && current.getAnswer() == result.getAnswer()
+        && Objects.equals(current.getExplanation(), result.getExplanation());
   }
 
   private InvalidCheckoutQuizException invalidQuiz() {

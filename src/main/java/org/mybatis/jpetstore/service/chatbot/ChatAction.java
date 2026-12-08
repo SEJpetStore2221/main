@@ -28,6 +28,11 @@ public class ChatAction {
     this.message = message;
   }
 
+  /** 질문 문장을 그대로 버튼 글자로 쓰는 버튼 (예: "푸들 키우는 법과 특징 알려줘"). */
+  public static ChatAction question(String question) {
+    return new ChatAction(question, question);
+  }
+
   public String getLabel() {
     return label;
   }

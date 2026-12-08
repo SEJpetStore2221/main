@@ -20,6 +20,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.web.controllers.AccountController;
+import org.mybatis.jpetstore.web.controllers.OrderController;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -28,18 +29,18 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class OrderRequestInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-    if (!"POST".equals(request.getMethod()))
+    if (!"POST".equals(request.getMethod())) {
       return true;
+    }
     HttpSession session = request.getSession(false);
-    Object account = session == null ? null : session.getAttribute("accountBean");
-    if (!(account instanceof AccountController.AccountSession)
-        || !((AccountController.AccountSession) account).isAuthenticated()) {
+    if (AccountController.getSignedInUsername(session) == null) {
       response.sendRedirect(request.getContextPath() + "/account");
       return false;
     }
     String token = request.getParameter("csrf");
-    if (token == null || token.isEmpty() || !token.equals(session.getAttribute("orderCsrf")))
+    if (token == null || token.isEmpty() || !token.equals(session.getAttribute(OrderController.ORDER_CSRF))) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "주문 화면을 다시 열어 주세요.");
+    }
     return true;
   }
 }

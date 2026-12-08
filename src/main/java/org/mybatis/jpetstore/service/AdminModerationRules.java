@@ -20,11 +20,29 @@ import java.util.Arrays;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Shared input rules for review and quiz moderation. */
+/** Shared input rules for review and quiz moderation. {@link #PAGE_SIZE} is the row count of every admin list. */
 public final class AdminModerationRules {
+  /** Rows on one page of an admin list (the mappers use LIMIT 20). */
   public static final int PAGE_SIZE = 20;
 
+  /** Largest page number an admin list accepts. */
+  public static final int MAX_PAGE = 1000000;
+
   private AdminModerationRules() {
+  }
+
+  /**
+   * The first row of a list page.
+   *
+   * @param page
+   *          the page number, 1 to {@link #MAX_PAGE}
+   *
+   * @return the row offset
+   */
+  public static int offset(int page) {
+    if (page < 1 || page > MAX_PAGE)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+    return (page - 1) * PAGE_SIZE;
   }
 
   public static void status(String value) {

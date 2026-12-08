@@ -63,6 +63,11 @@ public class CartController {
     return cart;
   }
 
+  /** Whether the item exists and its product is still on sale (not stopped by an admin). */
+  private static boolean isOnSale(Item item) {
+    return item != null && item.getProduct() != null && item.getProduct().isActive();
+  }
+
   /**
    * View cart.
    *
@@ -99,7 +104,7 @@ public class CartController {
       return ERROR_VIEW;
     }
     Item current = catalogService.getItem(workingItemId);
-    if (current == null || current.getProduct() == null || !current.getProduct().isActive()) {
+    if (!isOnSale(current)) {
       model.addAttribute("message", "판매 중지되었거나 존재하지 않는 상품입니다.");
       return ERROR_VIEW;
     }
@@ -173,8 +178,7 @@ public class CartController {
           continue;
         }
         Item current = catalogService.getItem(itemId);
-        int available = current == null || current.getProduct() == null || !current.getProduct().isActive() ? 0
-            : Math.max(0, current.getQuantity());
+        int available = isOnSale(current) ? Math.max(0, current.getQuantity()) : 0;
         if (quantity > available) {
           quantity = available;
           model.addAttribute("message", "현재 재고를 초과한 수량은 재고 수만큼 조정했습니다. 품절·판매 중지 상품은 제외했습니다.");

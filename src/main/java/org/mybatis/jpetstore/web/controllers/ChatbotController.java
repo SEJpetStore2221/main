@@ -154,12 +154,7 @@ public class ChatbotController {
 
   /** 로그인한 사용자 (로그인하지 않았으면 null). */
   static Account signedInAccount(HttpSession session) {
-    Object bean = session.getAttribute("accountBean");
-    if (bean instanceof AccountController.AccountSession) {
-      AccountController.AccountSession accountSession = (AccountController.AccountSession) bean;
-      return accountSession.isAuthenticated() ? accountSession.getAccount() : null;
-    }
-    return null;
+    return AccountController.getSignedInAccount(session);
   }
 
   /** 막아야 하는 질문이면 거절 응답, 아니면 null. 막힌 질문은 로그에 앞부분만 남긴다. */
@@ -175,10 +170,7 @@ public class ChatbotController {
     if (reason == null) {
       return null;
     }
-    // 줄바꿈을 지워 로그 위조(가짜 로그 줄 끼워 넣기)를 막는다
-    String excerpt = (message.length() > 80 ? message.substring(0, 80) + "..." : message).replaceAll("[\\r\\n\\t]",
-        " ");
-    log.warn("Chatbot input blocked: {}", excerpt);
+    log.warn("Chatbot input blocked: {}", ChatInputGuard.logExcerpt(message));
     return ResponseEntity.badRequest().body(ChatReply.blocked(reason));
   }
 

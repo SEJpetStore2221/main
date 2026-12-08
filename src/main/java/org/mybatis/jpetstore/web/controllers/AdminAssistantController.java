@@ -74,10 +74,7 @@ public class AdminAssistantController {
     }
     String reason = inputGuard.check(message);
     if (reason != null) {
-      // 줄바꿈을 지워 로그 위조(가짜 로그 줄 끼워 넣기)를 막는다
-      String excerpt = (message.length() > 80 ? message.substring(0, 80) + "..." : message).replaceAll("[\\r\\n\\t]",
-          " ");
-      log.warn("Admin assistant input blocked: {}", excerpt);
+      log.warn("Admin assistant input blocked: {}", ChatInputGuard.logExcerpt(message));
       String reply = ChatInputGuard.INJECTION_REPLY.equals(reason) ? INJECTION_REPLY : reason;
       return ResponseEntity.badRequest().body(new AdminAssistantReply(reply, false));
     }

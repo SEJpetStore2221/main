@@ -26,8 +26,8 @@ import org.mybatis.jpetstore.domain.Cart;
 import org.mybatis.jpetstore.domain.Order;
 import org.mybatis.jpetstore.service.InvalidCheckoutQuizException;
 import org.mybatis.jpetstore.service.OrderService;
-import org.mybatis.jpetstore.service.QuizService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The Class OrderController.
@@ -53,6 +54,8 @@ public class OrderController {
   private static final String VIEW_ORDER_VIEW = "order/ViewOrder";
   /** The list orders view. */
   private static final String LIST_ORDERS_VIEW = "order/ListOrders";
+  /** Session attribute holding the checkout form token; every checkout POST must send it back. */
+  public static final String ORDER_CSRF = "orderCsrf";
   /** 없거나 남의 주문일 때 보여줄 문구. */
   static final String ORDER_NOT_FOUND_MESSAGE = "주문을 찾을 수 없습니다.";
 
@@ -66,10 +69,6 @@ public class OrderController {
   /** The order service. */
   @Autowired
   private OrderService orderService;
-
-  /** The quiz service. */
-  @Autowired
-  private QuizService quizService;
 
   /**
    * List orders.
@@ -121,7 +120,7 @@ public class OrderController {
       return "redirect:/quiz";
     }
     if (cart != null) {
-      AdminPageSupport.csrf(session, "orderCsrf");
+      AdminPageSupport.csrf(session, ORDER_CSRF);
       Order order = new Order();
       order.initOrder(accountSession.getAccount(), cart);
       session.setAttribute("order", order);
@@ -161,24 +160,28 @@ public class OrderController {
     if (confirmed) {
       synchronized (session) {
         sessionOrder = (Order) session.getAttribute("order");
-        AccountController.AccountSession signedIn = (AccountController.AccountSession) session
-            .getAttribute("accountBean");
-        if (signedIn == null || !signedIn.isAuthenticated())
+        String username = AccountController.getSignedInUsername(session);
+        if (username == null) {
           return "redirect:/account";
-        if (sessionOrder != null && !signedIn.getAccount().getUsername().equals(sessionOrder.getUsername()))
+        }
+        if (sessionOrder != null && !username.equals(sessionOrder.getUsername())) {
           return ERROR_VIEW;
-        if (!QuizController.isPassed(session))
+        }
+        if (!QuizController.isPassed(session)) {
           return "redirect:/quiz";
+        }
         if (sessionOrder != null) {
           // read the passed quiz before the cart is emptied (it is tied to the animals in the cart)
           QuizController.QuizSession quizSession = QuizController.getPassedQuizSession(session);
           try {
             orderService.placeOrder(sessionOrder, quizSession.toQuizResults(0));
-          } catch (org.springframework.web.server.ResponseStatusException ex) {
-            if (ex.getStatus() != org.springframework.http.HttpStatus.CONFLICT)
+          } catch (ResponseStatusException ex) {
+            if (ex.getStatus() != HttpStatus.CONFLICT) {
               throw ex;
-            if (ex instanceof InvalidCheckoutQuizException)
+            }
+            if (ex instanceof InvalidCheckoutQuizException) {
               session.removeAttribute(QuizController.QUIZ_SESSION);
+            }
             model.addAttribute("message", ex.getReason());
             return ERROR_VIEW;
           }

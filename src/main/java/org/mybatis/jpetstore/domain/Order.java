@@ -23,6 +23,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The Class Order.
@@ -31,6 +32,9 @@ public class Order implements Serializable {
 
   /** The serial version uid. */
   private static final long serialVersionUID = 6321792448424424931L;
+
+  /** Names of the order statuses: P (배송 준비), S (배송 중), D (배송 완료). */
+  public static final Map<String, String> STATUS_LABELS = Map.of("P", "배송 준비", "S", "배송 중", "D", "배송 완료");
 
   /** The order id. */
   private int orderId;
@@ -567,19 +571,20 @@ public class Order implements Serializable {
    *
    * @return the status
    */
-  public String getStatusLabel() {
-    if (status == null)
-      return "확인 중";
-    return switch (status) {
-      case "P" -> "배송 준비";
-      case "S" -> "배송 중";
-      case "D" -> "배송 완료";
-      default -> status;
-    };
-  }
-
   public String getStatus() {
     return status;
+  }
+
+  /**
+   * Gets the status as shown to customers: P (배송 준비), S (배송 중) or D (배송 완료).
+   *
+   * @return the status label
+   */
+  public String getStatusLabel() {
+    if (status == null) {
+      return "확인 중";
+    }
+    return STATUS_LABELS.getOrDefault(status, status);
   }
 
   /**

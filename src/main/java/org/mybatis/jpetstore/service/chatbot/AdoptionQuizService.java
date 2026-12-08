@@ -44,11 +44,9 @@ public class AdoptionQuizService {
 
   private static ChatReply guide(Account account) {
     if (account == null) {
-      return new ChatReply("ok", ChatbotMessages.QUIZ_GUIDE_BEFORE_LOGIN, null, null,
-          List.of(new ChatLink(ChatbotMessages.LINK_LOGIN, "/account")));
+      return ChatReply.okWithLinks(ChatbotMessages.QUIZ_GUIDE_BEFORE_LOGIN, List.of(ChatLink.LOGIN));
     }
-    return new ChatReply("ok", ChatbotMessages.QUIZ_GUIDE, null, null,
-        List.of(new ChatLink(ChatbotMessages.LINK_QUIZ, "/quiz")));
+    return ChatReply.okWithLinks(ChatbotMessages.QUIZ_GUIDE, List.of(new ChatLink(ChatbotMessages.LINK_QUIZ, "/quiz")));
   }
 
 }

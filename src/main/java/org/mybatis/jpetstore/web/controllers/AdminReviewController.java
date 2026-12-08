@@ -22,13 +22,20 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin/reviews")
 public class AdminReviewController {
+  /** Session attribute holding the review page form token. */
+  private static final String REVIEW_CSRF = "adminReviewCsrf";
+
   private final AdminReviewService service;
 
   public AdminReviewController(AdminReviewService service) {
@@ -36,11 +43,7 @@ public class AdminReviewController {
   }
 
   private String username(HttpSession session) {
-    Object value = session.getAttribute("accountBean");
-    if (!(value instanceof AccountController.AccountSession))
-      return null;
-    AccountController.AccountSession account = (AccountController.AccountSession) value;
-    return account.isAuthenticated() ? account.getAccount().getUsername() : null;
+    return AccountController.getSignedInUsername(session);
   }
 
   @GetMapping
@@ -60,7 +63,7 @@ public class AdminReviewController {
     page = AdminPageSupport.paginate(model, page, total);
     model.addAttribute("query", query);
     model.addAttribute("reviews", service.list(user, status, page, sort, query));
-    AdminPageSupport.csrf(session, "adminReviewCsrf");
+    AdminPageSupport.csrf(session, REVIEW_CSRF);
     model.addAttribute("adminSection", "reviews");
     model.addAttribute("adminTitle", "후기 검수");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
@@ -94,7 +97,7 @@ public class AdminReviewController {
     model.addAttribute("adminSection", "reviews");
     model.addAttribute("adminTitle", "후기 검수 상세");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
-    AdminPageSupport.csrf(session, "adminReviewCsrf");
+    AdminPageSupport.csrf(session, REVIEW_CSRF);
     return "admin/ReviewDetail";
   }
 
@@ -109,7 +112,7 @@ public class AdminReviewController {
     String user = username(session);
     if (user == null)
       return "redirect:/account";
-    if (!csrf.equals(session.getAttribute("adminReviewCsrf")))
+    if (!csrf.equals(session.getAttribute(REVIEW_CSRF)))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청을 다시 시도하세요.");
     service.validateStatus(status);
     service.validateSort(sort);

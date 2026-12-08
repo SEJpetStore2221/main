@@ -15,10 +15,13 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.mybatis.jpetstore.domain.Item;
@@ -29,9 +32,8 @@ import org.mybatis.jpetstore.mapper.ProductEmbeddingMapper;
 import org.springframework.stereotype.Service;
 
 /**
- * 상품 상담 챗봇: 질문을 임베딩해 pgvector 에서 가까운 상품을 찾아 추천한다 (RAG 의 검색 단계).
- * <p>
- * TODO 답변 문장 생성 LLM 을 붙이면 {@link #answer} 에서 검색된 상품을 프롬프트 컨텍스트로 넘기면 된다.
+ * 상품 상담 챗봇: 질문을 임베딩해 pgvector 에서 가까운 상품을 찾고 (RAG 의 검색 단계), 찾은 상품 정보를 근거로 {@link ClaudeAnswerWriter} 가 답변 문장을 쓴다. Claude
+ * 를 쓸 수 없으면 정해진 안내 문구로 답한다.
  */
 @Service
 public class ChatbotService {
@@ -58,6 +60,10 @@ public class ChatbotService {
   /** "사고 싶어", "입양하고 싶어"처럼 살 마음이 있는 질문 → 정보 버튼 대신 가격·재고 버튼을 보여준다. */
   static final List<String> BUY_WORDS = List.of("사고싶", "살래", "사려고", "사려면", "사면", "살까", "구매", "입양", "분양", "데려오", "데려올");
 
+  /** "이거 얼마야?"처럼 보고 있는 상품 페이지의 상품을 가리키는 말. */
+  private static final List<String> CURRENT_PRODUCT_WORDS = List.of("이거", "이것", "이건", "이상품", "이제품", "이아이", "얘", "이동물",
+      "이녀석", "여기");
+
   public ChatReply answer(String question) {
     return answer(question, null);
   }
@@ -68,7 +74,7 @@ public class ChatbotService {
    */
   public ChatReply answer(String question, String currentProductId) {
     if (question == null || question.isBlank()) {
-      return new ChatReply("ok", ChatbotMessages.EMPTY_QUESTION, null);
+      return ChatReply.ok(ChatbotMessages.EMPTY_QUESTION);
     }
     // 1) "푸들 알려줘"처럼 동물 이름이 있으면 그 상품 (API 호출 없음). 없고 "이거", "얘"면 보고 있는 상품
     List<ProductMatch> named = findNamedProducts(question);
@@ -114,17 +120,17 @@ public class ChatbotService {
       }
     } else if (reply.startsWith(ClaudeAnswerWriter.NO_INFO) && mentionedIn(reply, matches).isEmpty()) {
       // "푸들 2마리 이름 추천해줘"처럼 답할 정보가 없으면 정보 버튼을 붙이지 않는다 (상품 링크만)
-      return new ChatReply("ok", reply, matches);
+      return ChatReply.ok(reply, matches);
     }
     if (matches.isEmpty()) {
-      return new ChatReply("ok", reply, null);
+      return ChatReply.ok(reply);
     }
     boolean wantsToBuy = wantsToBuy(question);
     List<ChatAction> actions = wantsToBuy ? priceActions(matches) : PetCareGuide.infoActions(idsOf(matches));
     if (!actions.isEmpty()) {
       reply += "\n" + (wantsToBuy ? ChatbotMessages.ASK_PRICE : ChatbotMessages.ASK_INFO);
     }
-    return new ChatReply("ok", reply, matches).withActions(actions);
+    return ChatReply.ok(reply, matches).withActions(actions);
   }
 
   /** 살 마음이 있는 질문인지. "몇 살까지 살아?"의 "살까"는 나이를 묻는 말이라 빼고 본다. */
@@ -138,15 +144,17 @@ public class ChatbotService {
     List<ProductMatch> matches = new ArrayList<>();
     for (Product product : productEmbeddingMapper.getAllProducts()) {
       if (productIds == null || productIds.contains(product.getProductId())) {
-        ProductMatch match = new ProductMatch();
-        match.setProductId(product.getProductId());
-        match.setCategoryId(product.getCategoryId());
-        match.setName(product.getName());
-        match.setSimilarity(1.0);
-        matches.add(match);
+        matches.add(exactMatch(product));
       }
     }
     return matches;
+  }
+
+  /** 이름이나 카테고리로 바로 고른 상품 (임베딩 검색을 거치지 않아 유사도 1). */
+  private static ProductMatch exactMatch(Product product) {
+    ProductMatch match = ProductMatch.of(product);
+    match.setSimilarity(1.0);
+    return match;
   }
 
   /** 상품마다 [OO 가격·재고 보기] 버튼 (최대 3개). 누르면 가격/남은 수량과 [장바구니 담기] 버튼이 나온다. */
@@ -169,12 +177,7 @@ public class ChatbotService {
     List<ProductMatch> inCategory = new ArrayList<>();
     for (Product product : productEmbeddingMapper.getAllProducts()) {
       if (categories.contains(product.getCategoryId())) {
-        ProductMatch match = new ProductMatch();
-        match.setProductId(product.getProductId());
-        match.setCategoryId(product.getCategoryId());
-        match.setName(product.getName());
-        match.setSimilarity(1.0);
-        inCategory.add(match);
+        inCategory.add(exactMatch(product));
       }
     }
     if (inCategory.size() <= TOP_K) {
@@ -212,19 +215,9 @@ public class ChatbotService {
     return ids;
   }
 
-  private static boolean containsAny(String question, List<String> words) {
-    String normalized = question.replaceAll("\\s+", "");
-    for (String word : words) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   /** 답변 문장에 이름(영어/한국어, 공백 무시)이 나온 상품만. */
   static List<ProductMatch> mentionedIn(String reply, List<ProductMatch> matches) {
-    String text = reply.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", "");
+    String text = reply.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
     List<ProductMatch> mentioned = new ArrayList<>();
     for (ProductMatch match : matches) {
       List<String> names = new ArrayList<>(KoreanProductNames.namesListOf(match.getProductId()));
@@ -232,7 +225,7 @@ public class ChatbotService {
         names.add(match.getName());
       }
       for (String name : names) {
-        if (text.contains(name.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", ""))) {
+        if (text.contains(name.toLowerCase(Locale.ROOT).replaceAll("\\s+", ""))) {
           mentioned.add(match);
           break;
         }
@@ -245,17 +238,14 @@ public class ChatbotService {
   static ChatReply withExampleQuestions(String reply) {
     List<ChatAction> actions = new ArrayList<>();
     for (String example : ChatbotMessages.EXAMPLE_QUESTIONS) {
-      actions.add(new ChatAction(example, example));
+      actions.add(ChatAction.question(example));
     }
-    return new ChatReply("ok", reply, null).withActions(actions);
+    return ChatReply.ok(reply).withActions(actions);
   }
 
   /** Claude 에게 넘길 [참고 정보]: 찾은 상품의 이름, 분류, 설명, 특징/키우는 법 요약. */
   private String productReference(List<String> productIds, boolean current) {
-    Map<String, Product> products = new LinkedHashMap<>();
-    for (Product product : productEmbeddingMapper.getAllProducts()) {
-      products.put(product.getProductId(), product);
-    }
+    Map<String, Product> products = KoreanProductNames.productsById(productEmbeddingMapper.getAllProducts());
     StringBuilder reference = new StringBuilder(
         current ? "질문의 '이거', '얘'가 가리키는 상품 (답에서는 '이 불독'처럼 상품 이름으로 부른다):" : "이 가게에서 질문과 관련 있다고 찾은 상품 (관련도 순):");
     for (String productId : productIds) {
@@ -291,10 +281,10 @@ public class ChatbotService {
     if (itemMapper == null) {
       return null;
     }
-    java.math.BigDecimal min = null;
-    java.math.BigDecimal max = null;
+    BigDecimal min = null;
+    BigDecimal max = null;
     for (Item item : itemMapper.getItemListByProduct(productId)) {
-      java.math.BigDecimal price = item.getListPrice();
+      BigDecimal price = item.getListPrice();
       if (price == null) {
         continue;
       }
@@ -310,21 +300,11 @@ public class ChatbotService {
 
   /** 질문에 이름이 나온 상품 (한국어/영어, API 호출 없음). */
   private List<ProductMatch> findNamedProducts(String question) {
-    Map<String, Product> products = new LinkedHashMap<>();
-    Map<String, String> names = new LinkedHashMap<>();
-    for (Product product : productEmbeddingMapper.getAllProducts()) {
-      products.put(product.getProductId(), product);
-      names.put(product.getProductId(), product.getName());
-    }
+    Map<String, Product> products = KoreanProductNames.productsById(productEmbeddingMapper.getAllProducts());
+    Map<String, String> names = KoreanProductNames.englishNamesOf(products.values());
     List<ProductMatch> matches = new ArrayList<>();
     for (String productId : KoreanProductNames.findMentioned(question, names)) {
-      Product product = products.get(productId);
-      ProductMatch match = new ProductMatch();
-      match.setProductId(productId);
-      match.setCategoryId(product.getCategoryId());
-      match.setName(product.getName());
-      match.setSimilarity(1.0);
-      matches.add(match);
+      matches.add(exactMatch(products.get(productId)));
     }
     return matches;
   }
@@ -343,10 +323,7 @@ public class ChatbotService {
       productIds.add(currentProductId);
     } else if (!blank) {
       // 상품 이름(한국어/영어)이 들어 있으면 API 호출 없이 그 상품을 쓴다
-      Map<String, String> names = new LinkedHashMap<>();
-      for (Product product : productEmbeddingMapper.getAllProducts()) {
-        names.put(product.getProductId(), product.getName());
-      }
+      Map<String, String> names = KoreanProductNames.englishNamesOf(productEmbeddingMapper.getAllProducts());
       productIds.addAll(KoreanProductNames.findMentioned(question, names));
       if (productIds.isEmpty()) {
         for (ProductMatch match : findRelatedProducts(question)) {
@@ -365,7 +342,7 @@ public class ChatbotService {
       }
     }
     if (offers.isEmpty()) {
-      return new ChatReply("ok", ChatbotMessages.ASK_WHICH_PRICE, null);
+      return ChatReply.ok(ChatbotMessages.ASK_WHICH_PRICE);
     }
     boolean anyInStock = false;
     for (ItemOffer offer : offers) {
@@ -373,7 +350,7 @@ public class ChatbotService {
     }
     String reply = ChatbotMessages.PRICE_INTRO + "\n"
         + (anyInStock ? ChatbotMessages.PRICE_ASK_ADD : ChatbotMessages.PRICE_SOLD_OUT);
-    return new ChatReply("ok", reply, null, offers);
+    return ChatReply.okWithItems(reply, offers);
   }
 
   /** "이거", "이 상품"처럼 지금 보고 있는 상품을 가리키는지 (공백 무시). */
@@ -382,16 +359,8 @@ public class ChatbotService {
       return false;
     }
     String normalized = question.replaceAll("\\s+", "");
-    for (String word : CURRENT_PRODUCT_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
+    return containsAny(normalized, CURRENT_PRODUCT_WORDS);
   }
-
-  private static final List<String> CURRENT_PRODUCT_WORDS = List.of("이거", "이것", "이건", "이상품", "이제품", "이아이", "얘", "이동물",
-      "이녀석", "여기");
 
   /** 질문을 임베딩해 유사도가 기준 이상인 상품을 최대 {@link #TOP_K}개 찾는다. */
   private List<ProductMatch> findRelatedProducts(String question) {

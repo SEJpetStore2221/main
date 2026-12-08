@@ -27,22 +27,14 @@ public class Product implements Serializable {
 
   /** The product id. */
   private String productId;
-  private boolean active = true;
-
-  public boolean isActive() {
-    return active;
-  }
-
-  public void setActive(boolean active) {
-    this.active = active;
-  }
-
   /** The category id. */
   private String categoryId;
   /** The name. */
   private String name;
   /** The description. */
   private String description;
+  /** Whether the product is on sale. */
+  private boolean active = true;
 
   /**
    * Gets the product id.
@@ -118,6 +110,14 @@ public class Product implements Serializable {
    */
   public void setDescription(String description) {
     this.description = description;
+  }
+
+  public boolean isActive() {
+    return active;
+  }
+
+  public void setActive(boolean active) {
+    this.active = active;
   }
 
   @Override

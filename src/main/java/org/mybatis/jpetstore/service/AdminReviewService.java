@@ -62,9 +62,7 @@ public class AdminReviewService {
     requireAdmin(username);
     validateStatus(status);
     validateSort(sort);
-    if (page < 1 || page > 1000000)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    return mapper.listFiltered(status, (page - 1) * 20, sort, normalizeQuery(query));
+    return mapper.listFiltered(status, AdminModerationRules.offset(page), sort, normalizeQuery(query));
   }
 
   public ModeratedReview getReview(String username, int reviewId) {

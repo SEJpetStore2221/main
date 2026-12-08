@@ -15,8 +15,19 @@
  */
 package org.mybatis.jpetstore.domain;
 
+import java.time.LocalDateTime;
+
+/**
+ * A review an AI quiz candidate was generated from, with the review's current state.
+ */
 public class ReviewQuizSource {
+
   private Integer reviewId;
+  private int originalReviewId;
+  private String sourceAuthor;
+  private String sourceContent;
+  private String sourceStatus;
+  private LocalDateTime sourceCreatedAt;
 
   public Integer getReviewId() {
     return reviewId;
@@ -26,8 +37,6 @@ public class ReviewQuizSource {
     reviewId = value;
   }
 
-  private int originalReviewId;
-
   public int getOriginalReviewId() {
     return originalReviewId;
   }
@@ -35,8 +44,6 @@ public class ReviewQuizSource {
   public void setOriginalReviewId(int value) {
     originalReviewId = value;
   }
-
-  private String sourceAuthor;
 
   public String getSourceAuthor() {
     return sourceAuthor;
@@ -46,8 +53,6 @@ public class ReviewQuizSource {
     sourceAuthor = value;
   }
 
-  private String sourceContent;
-
   public String getSourceContent() {
     return sourceContent;
   }
@@ -55,8 +60,6 @@ public class ReviewQuizSource {
   public void setSourceContent(String value) {
     sourceContent = value;
   }
-
-  private String sourceStatus;
 
   public String getSourceStatus() {
     return sourceStatus;
@@ -66,13 +69,11 @@ public class ReviewQuizSource {
     sourceStatus = value;
   }
 
-  private java.time.LocalDateTime sourceCreatedAt;
-
-  public java.time.LocalDateTime getSourceCreatedAt() {
+  public LocalDateTime getSourceCreatedAt() {
     return sourceCreatedAt;
   }
 
-  public void setSourceCreatedAt(java.time.LocalDateTime value) {
+  public void setSourceCreatedAt(LocalDateTime value) {
     sourceCreatedAt = value;
   }
 

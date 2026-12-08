@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Pre-purchase quiz shown between the cart and checkout. A wrong choice is crossed out and cannot be picked again; the
@@ -92,7 +93,7 @@ public class QuizController {
       try {
         // a returning buyer gets questions not asked in earlier orders of the same animal first
         quizSession = new QuizSession(productIds, username, quizService.createQuiz(productIds, username));
-      } catch (org.springframework.web.server.ResponseStatusException ex) {
+      } catch (ResponseStatusException ex) {
         model.addAttribute("message", ex.getReason());
         return ERROR_VIEW;
       }
@@ -116,9 +117,8 @@ public class QuizController {
    */
   @PostMapping("/answer")
   public String answer(@RequestParam("index") int index, @RequestParam("choice") int choice, HttpSession session) {
-    Cart cart = (Cart) session.getAttribute("cart");
-    QuizSession quizSession = cart == null ? null : getCurrentQuizSession(session, cart);
-    if (quizSession == null || index < 0 || index >= quizSession.getQuestions().size()) {
+    QuizSession quizSession = getQuizSessionHolding(session, index);
+    if (quizSession == null) {
       return "redirect:/quiz";
     }
     // a right answer keeps the card on this question with its explanation; "다음 문제" moves on
@@ -138,9 +138,8 @@ public class QuizController {
    */
   @PostMapping("/move")
   public String move(@RequestParam("index") int index, HttpSession session) {
-    Cart cart = (Cart) session.getAttribute("cart");
-    QuizSession quizSession = cart == null ? null : getCurrentQuizSession(session, cart);
-    if (quizSession == null || index < 0 || index >= quizSession.getQuestions().size()) {
+    QuizSession quizSession = getQuizSessionHolding(session, index);
+    if (quizSession == null) {
       return "redirect:/quiz";
     }
     quizSession.moveTo(index, quizSession.getQuestions().get(index).getProductId());
@@ -164,23 +163,16 @@ public class QuizController {
   @GetMapping("/result")
   public String viewQuizResult(@RequestParam("orderId") int orderId, @RequestParam("productId") String productId,
       HttpSession session, Model model) {
-    AccountController.AccountSession accountSession = (AccountController.AccountSession) session
-        .getAttribute("accountBean");
-    if (accountSession == null || !accountSession.isAuthenticated()) {
+    String username = getSignedInUsername(session);
+    if (username == null) {
       return "redirect:/account";
     }
-    List<QuizResult> results = quizService.getQuizResultList(accountSession.getAccount().getUsername(), orderId,
-        productId);
+    List<QuizResult> results = quizService.getQuizResultList(username, orderId, productId);
     if (results.isEmpty()) {
       model.addAttribute("message", "퀴즈 결과를 찾을 수 없습니다.");
       return ERROR_VIEW;
     }
-    int firstTryCount = 0;
-    for (QuizResult result : results) {
-      if (result.isFirstTry()) {
-        firstTryCount++;
-      }
-    }
+    int firstTryCount = (int) results.stream().filter(QuizResult::isFirstTry).count();
     model.addAttribute("quizResults", results);
     model.addAttribute("orderId", orderId);
     model.addAttribute("productName", results.get(0).getProductName());
@@ -217,6 +209,16 @@ public class QuizController {
     return quizSession != null && quizSession.isPassed() ? quizSession : null;
   }
 
+  /** The quiz for the animals in the cart, if it has a question at {@code index}; otherwise null. */
+  private static QuizSession getQuizSessionHolding(HttpSession session, int index) {
+    Cart cart = (Cart) session.getAttribute("cart");
+    QuizSession quizSession = cart == null ? null : getCurrentQuizSession(session, cart);
+    if (quizSession == null || index < 0 || index >= quizSession.getQuestions().size()) {
+      return null;
+    }
+    return quizSession;
+  }
+
   private static QuizSession getCurrentQuizSession(HttpSession session, Cart cart) {
     QuizSession quizSession = (QuizSession) session.getAttribute(QUIZ_SESSION);
     // the quiz is per cart animals and per user: signing in (or switching users) picks questions from that user's
@@ -229,12 +231,7 @@ public class QuizController {
   }
 
   private static String getSignedInUsername(HttpSession session) {
-    Object bean = session.getAttribute("accountBean");
-    if (bean instanceof AccountController.AccountSession) {
-      AccountController.AccountSession accountSession = (AccountController.AccountSession) bean;
-      return accountSession.isAuthenticated() ? accountSession.getAccount().getUsername() : null;
-    }
-    return null;
+    return AccountController.getSignedInUsername(session);
   }
 
   private static List<String> getProductIds(Cart cart) {
