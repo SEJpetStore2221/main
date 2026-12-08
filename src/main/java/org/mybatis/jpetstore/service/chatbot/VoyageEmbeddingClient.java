@@ -55,8 +55,7 @@ public class VoyageEmbeddingClient implements EmbeddingClient {
 
   public VoyageEmbeddingClient(@Value("${VOYAGE_API_KEY:}") String apiKey,
       @Value("${VOYAGE_MODEL:voyage-4-lite}") String model) {
-    this.apiKey = apiKey != null && !apiKey.isBlank() ? apiKey
-        : DotEnvFile.read(System.getProperty(DotEnvFile.PATH_PROPERTY), "VOYAGE_API_KEY");
+    this.apiKey = DotEnvFile.valueOrEnvFile(apiKey, "VOYAGE_API_KEY");
     this.model = model;
     this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
   }

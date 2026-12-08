@@ -15,12 +15,20 @@
  */
 package org.mybatis.jpetstore.service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.TreeSet;
 
+import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.domain.ReviewQuizCandidate;
+import org.mybatis.jpetstore.domain.ReviewQuizSource;
 import org.mybatis.jpetstore.mapper.AdminQuizMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,8 +106,8 @@ public class ReviewQuizCandidateService {
 
   private String payloadHash(ReviewQuizCandidate candidate, List<Integer> sourceIds) {
     try {
-      java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-      java.io.DataOutputStream out = new java.io.DataOutputStream(bytes);
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      DataOutputStream out = new DataOutputStream(bytes);
       out.writeUTF(candidate.getProductId());
       out.writeUTF(candidate.getQuestion());
       for (String choice : candidate.getChoices())
@@ -108,9 +116,9 @@ public class ReviewQuizCandidateService {
       out.writeUTF(candidate.getExplanation());
       for (Integer id : new TreeSet<>(sourceIds))
         out.writeInt(id);
-      byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
-      return java.util.HexFormat.of().formatHex(hash);
-    } catch (java.io.IOException | java.security.NoSuchAlgorithmException ex) {
+      byte[] hash = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray());
+      return HexFormat.of().formatHex(hash);
+    } catch (IOException | NoSuchAlgorithmException ex) {
       throw new IllegalStateException(ex);
     }
   }
@@ -127,7 +135,7 @@ public class ReviewQuizCandidateService {
     ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
     if (!"APPROVED".equals(candidate.getStatus()) || candidate.getVersion() != expectedVersion)
       throw new IllegalArgumentException("현재 통과한 검수 버전만 연결할 수 있습니다.");
-    org.mybatis.jpetstore.domain.Quiz quiz = mapper.lockPublishedQuiz(quizId);
+    Quiz quiz = mapper.lockPublishedQuiz(quizId);
     if (quiz == null || !candidate.getProductId().equals(quiz.getProductId())
         || !candidate.getQuestion().equals(quiz.getQuestion()) || !candidate.getChoices().equals(quiz.getChoices())
         || candidate.getAnswer() != quiz.getAnswer() || !candidate.getExplanation().equals(quiz.getExplanation()))
@@ -166,12 +174,14 @@ public class ReviewQuizCandidateService {
     }
   }
 
+  /** Locks the published review quiz and its source reviews until the order is saved. Base quizzes are skipped. */
   public void lockForCheckout(int quizId) {
     Integer id = mapper.lockPublication(quizId);
-    if (id != null)
-      for (org.mybatis.jpetstore.domain.ReviewQuizSource source : mapper.getSources(id))
-        if (source.getReviewId() != null)
-          mapper.lockApprovedSource(source.getReviewId(), mapper.getCandidate(id).getProductId());
+    if (id == null)
+      return;
+    for (ReviewQuizSource source : mapper.getSources(id))
+      if (source.getReviewId() != null)
+        mapper.lockApprovedSource(source.getReviewId(), mapper.getCandidate(id).getProductId());
   }
 
 }

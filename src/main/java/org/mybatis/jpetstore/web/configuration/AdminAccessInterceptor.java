@@ -17,7 +17,6 @@ package org.mybatis.jpetstore.web.configuration;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
 
 import org.mybatis.jpetstore.service.AdminAccessService;
 import org.mybatis.jpetstore.web.controllers.AccountController;
@@ -33,14 +32,11 @@ public class AdminAccessInterceptor implements HandlerInterceptor {
 
   @Override
   public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-    HttpSession session = request.getSession(false);
-    Object value = session == null ? null : session.getAttribute("accountBean");
-    if (!(value instanceof AccountController.AccountSession)
-        || !((AccountController.AccountSession) value).isAuthenticated()) {
+    String username = AccountController.getSignedInUsername(request.getSession(false));
+    if (username == null) {
       response.sendRedirect(request.getContextPath() + "/account");
       return false;
     }
-    String username = ((AccountController.AccountSession) value).getAccount().getUsername();
     access.requireAdmin(username);
     request.setAttribute("adminAccess", true);
     return true;

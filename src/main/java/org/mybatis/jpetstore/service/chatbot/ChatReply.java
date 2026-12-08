@@ -25,6 +25,9 @@ import org.mybatis.jpetstore.domain.ProductMatch;
  */
 public class ChatReply {
 
+  static final String OK = "ok";
+  static final String BLOCKED = "blocked";
+
   /** ok: 정상 응답, blocked: 입력 검사에서 막힘. */
   private final String status;
   private final String reply;
@@ -55,9 +58,29 @@ public class ChatReply {
     this.links = links == null ? Collections.emptyList() : links;
   }
 
+  /** 정상 응답 (상품·품목·링크 없음). */
+  public static ChatReply ok(String reply) {
+    return new ChatReply(OK, reply, null);
+  }
+
+  /** 상품 카드가 붙은 정상 응답. */
+  public static ChatReply ok(String reply, List<ProductMatch> products) {
+    return new ChatReply(OK, reply, products);
+  }
+
+  /** [장바구니 담기] 버튼을 그릴 품목이 붙은 정상 응답 (가격/남은 수량 질문). */
+  public static ChatReply okWithItems(String reply, List<ItemOffer> items) {
+    return new ChatReply(OK, reply, null, items);
+  }
+
+  /** 답변 아래 링크가 붙은 정상 응답. */
+  public static ChatReply okWithLinks(String reply, List<ChatLink> links) {
+    return new ChatReply(OK, reply, null, null, links);
+  }
+
   /** 입력 검사에서 막힌 질문 (악의적인 프롬프트, 너무 긴 질문, 너무 잦은 요청). */
   public static ChatReply blocked(String reply) {
-    return new ChatReply("blocked", reply, null);
+    return new ChatReply(BLOCKED, reply, null);
   }
 
   public String getStatus() {

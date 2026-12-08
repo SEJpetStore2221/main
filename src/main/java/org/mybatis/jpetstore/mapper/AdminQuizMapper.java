@@ -18,6 +18,7 @@ package org.mybatis.jpetstore.mapper;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Param;
+import org.mybatis.jpetstore.domain.Quiz;
 import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.domain.ReviewQuizCandidate;
 import org.mybatis.jpetstore.domain.ReviewQuizSource;
@@ -45,7 +46,7 @@ public interface AdminQuizMapper {
 
   ReviewQuizCandidate getByRequestId(String requestId);
 
-  org.mybatis.jpetstore.domain.Quiz lockPublishedQuiz(int quizId);
+  Quiz lockPublishedQuiz(int quizId);
 
   Integer getLinkedQuizId(int candidateId);
 
@@ -68,9 +69,9 @@ public interface AdminQuizMapper {
 
   void markReviewedContent(int candidateId);
 
-  void publishCandidate(org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate);
+  void publishCandidate(ReviewQuizCandidate candidate);
 
-  void refreshPublished(org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate);
+  void refreshPublished(ReviewQuizCandidate candidate);
 
   void markReviewQuiz(int quizId);
 

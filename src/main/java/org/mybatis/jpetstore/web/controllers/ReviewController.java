@@ -34,6 +34,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class ReviewController {
 
   private static final String ERROR_VIEW = "common/Error";
+  /** Session attribute holding the review form token, set when the product page is shown. */
+  static final String REVIEW_CSRF = "reviewCsrf";
 
   @Autowired
   private ReviewService reviewService;
@@ -42,9 +44,8 @@ public class ReviewController {
   public String addReview(@RequestParam("productId") String productId, @RequestParam("star") int star,
       @RequestParam("content") String content, @RequestParam(value = "csrf", defaultValue = "") String csrf,
       HttpSession session, Model model) {
-    AccountController.AccountSession accountSession = (AccountController.AccountSession) session
-        .getAttribute("accountBean");
-    if (accountSession == null || !accountSession.isAuthenticated()) {
+    String username = AccountController.getSignedInUsername(session);
+    if (username == null) {
       return "redirect:/account";
     }
     checkCsrf(csrf, session);
@@ -52,7 +53,7 @@ public class ReviewController {
     review.setProductId(productId);
     review.setStar(star);
     review.setContent(content);
-    review.setUserId(accountSession.getAccount().getUsername());
+    review.setUserId(username);
 
     try {
       reviewService.addReview(review);
@@ -69,14 +70,13 @@ public class ReviewController {
   @PostMapping("/delete")
   public String deleteReview(@RequestParam("reviewId") int reviewId, @RequestParam("productId") String productId,
       @RequestParam(value = "csrf", defaultValue = "") String csrf, HttpSession session, Model model) {
-    AccountController.AccountSession accountSession = (AccountController.AccountSession) session
-        .getAttribute("accountBean");
-    if (accountSession == null || !accountSession.isAuthenticated()) {
+    String username = AccountController.getSignedInUsername(session);
+    if (username == null) {
       return "redirect:/account";
     }
     checkCsrf(csrf, session);
     try {
-      reviewService.deleteReview(reviewId, accountSession.getAccount().getUsername());
+      reviewService.deleteReview(reviewId, username);
     } catch (IllegalArgumentException e) {
       model.addAttribute("message", e.getMessage());
       return ERROR_VIEW;
@@ -87,7 +87,7 @@ public class ReviewController {
 
   /** The token is put in the session when the product page is shown. */
   private static void checkCsrf(String csrf, HttpSession session) {
-    if (csrf.isEmpty() || !csrf.equals(session.getAttribute("reviewCsrf"))) {
+    if (csrf.isEmpty() || !csrf.equals(session.getAttribute(REVIEW_CSRF))) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청을 다시 시도하세요.");
     }
   }

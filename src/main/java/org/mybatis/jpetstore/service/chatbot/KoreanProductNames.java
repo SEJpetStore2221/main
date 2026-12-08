@@ -16,10 +16,14 @@
 package org.mybatis.jpetstore.service.chatbot;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
+
+import org.mybatis.jpetstore.domain.Product;
 
 /**
  * 상품의 한국어 이름. 상품 데이터는 영어라 "푸들"처럼 한국어 이름으로 물으면 임베딩 검색이 잘 못 찾는다.
@@ -59,17 +63,16 @@ final class KoreanProductNames {
   /**
    * 동물 종류를 가리키는 말. "새", "개", "뱀"처럼 한 글자는 다른 낱말 안에 흔히 들어 있어서("새로운", "3개", "방울뱀") 앞뒤가 한글 낱말로 이어지지 않을 때(조사는 허용)만 인정한다.
    */
-  private static final Map<String, java.util.regex.Pattern> CATEGORY_PATTERNS = new LinkedHashMap<>();
+  private static final Map<String, Pattern> CATEGORY_PATTERNS = new LinkedHashMap<>();
 
   static {
     String particle = "(?:을|를|이|가|은|는|도|랑|이랑|하고|만|요|야|좀|들|한|한마리|두마리)?";
     String alone = "(?<![가-힣0-9])%s" + particle + "(?![가-힣])";
-    CATEGORY_PATTERNS.put("BIRDS", java.util.regex.Pattern.compile(String.format(alone, "새") + "|조류|애완조|반려조|bird"));
-    CATEGORY_PATTERNS.put("DOGS",
-        java.util.regex.Pattern.compile(String.format(alone, "개") + "|강아지|반려견|댕댕이|멍멍이|dog|puppy"));
-    CATEGORY_PATTERNS.put("CATS", java.util.regex.Pattern.compile("고양이|냥이|반려묘|cat|kitten"));
-    CATEGORY_PATTERNS.put("FISH", java.util.regex.Pattern.compile("물고기|관상어|열대어|어항|fish"));
-    CATEGORY_PATTERNS.put("REPTILES", java.util.regex.Pattern.compile(String.format(alone, "뱀") + "|파충류|도마뱀|reptile"));
+    CATEGORY_PATTERNS.put("BIRDS", Pattern.compile(String.format(alone, "새") + "|조류|애완조|반려조|bird"));
+    CATEGORY_PATTERNS.put("DOGS", Pattern.compile(String.format(alone, "개") + "|강아지|반려견|댕댕이|멍멍이|dog|puppy"));
+    CATEGORY_PATTERNS.put("CATS", Pattern.compile("고양이|냥이|반려묘|cat|kitten"));
+    CATEGORY_PATTERNS.put("FISH", Pattern.compile("물고기|관상어|열대어|어항|fish"));
+    CATEGORY_PATTERNS.put("REPTILES", Pattern.compile(String.format(alone, "뱀") + "|파충류|도마뱀|reptile"));
   }
 
   private KoreanProductNames() {
@@ -82,7 +85,7 @@ final class KoreanProductNames {
       return found;
     }
     String text = question.toLowerCase(Locale.ROOT);
-    for (Map.Entry<String, java.util.regex.Pattern> entry : CATEGORY_PATTERNS.entrySet()) {
+    for (Map.Entry<String, Pattern> entry : CATEGORY_PATTERNS.entrySet()) {
       if (entry.getValue().matcher(text).find()) {
         found.add(entry.getKey());
       }
@@ -115,6 +118,24 @@ final class KoreanProductNames {
   static String namesOf(String productId) {
     List<String> names = NAMES.get(productId);
     return names == null ? "" : String.join(", ", names);
+  }
+
+  /** productId → 상품 (DB 에서 읽은 순서 그대로). */
+  static Map<String, Product> productsById(List<Product> products) {
+    Map<String, Product> byId = new LinkedHashMap<>();
+    for (Product product : products) {
+      byId.put(product.getProductId(), product);
+    }
+    return byId;
+  }
+
+  /** productId → 영어 상품명. {@link #findMentioned(String, Map)} 에 넘긴다. */
+  static Map<String, String> englishNamesOf(Collection<Product> products) {
+    Map<String, String> names = new LinkedHashMap<>();
+    for (Product product : products) {
+      names.put(product.getProductId(), product.getName());
+    }
+    return names;
   }
 
   /**

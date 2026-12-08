@@ -18,6 +18,7 @@ package org.mybatis.jpetstore.mapper;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.annotations.Param;
 import org.mybatis.jpetstore.domain.Item;
 
 /**
@@ -30,6 +31,8 @@ public interface ItemMapper {
    *
    * @param param
    *          the param
+   *
+   * @return 1 if the stock was reduced, 0 if there was not enough stock
    */
   int updateInventoryQuantity(Map<String, Object> param);
 
@@ -69,10 +72,7 @@ public interface ItemMapper {
 
   Integer lockInventory(String itemId);
 
-  void recordOrderStock(@org.apache.ibatis.annotations.Param("itemId") String itemId,
-      @org.apache.ibatis.annotations.Param("orderId") int orderId,
-      @org.apache.ibatis.annotations.Param("previous") int previous,
-      @org.apache.ibatis.annotations.Param("next") int next,
-      @org.apache.ibatis.annotations.Param("actor") String actor);
+  void recordOrderStock(@Param("itemId") String itemId, @Param("orderId") int orderId, @Param("previous") int previous,
+      @Param("next") int next, @Param("actor") String actor);
 
 }

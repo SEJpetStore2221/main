@@ -37,6 +37,20 @@ final class DotEnvFile {
   private DotEnvFile() {
   }
 
+  /**
+   * 설정값(환경변수/시스템 속성)이 있으면 그 값, 없으면 {@link #PATH_PROPERTY} 의 .env 파일에서 읽은 값.
+   *
+   * @param value
+   *          스프링이 넘긴 설정값 (없으면 빈 문자열이나 null)
+   * @param key
+   *          .env 에서 찾을 키 (예: ANTHROPIC_API_KEY)
+   *
+   * @return 값, 어디에도 없으면 null
+   */
+  static String valueOrEnvFile(String value, String key) {
+    return value != null && !value.isBlank() ? value : read(System.getProperty(PATH_PROPERTY), key);
+  }
+
   /** 파일이나 키가 없으면 null. */
   static String read(String path, String key) {
     if (path == null || path.isBlank()) {

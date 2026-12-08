@@ -15,8 +15,11 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -148,6 +151,12 @@ public class ChatIntentClassifier {
   /** "왜 키우기 좋아?", "장점이 뭐야?" → 동물 특징을 근거로 이유를 답한다 (키우는 법·특징 질문으로 처리). */
   static final List<String> REASON_WORDS = List.of("왜", "이유", "장점", "어째서", "좋은점");
 
+  /**
+   * "아파", "아프다", "아픈 것 같아"처럼 지금 아프다는 말. "아파트", "아프리카"는 빼고, "잘 아픈 품종"처럼 품종 정보를 묻는 말도 뺀다.
+   */
+  private static final Pattern SICK = Pattern
+      .compile("아파(?!트)|아프(?!리카)|아픈|아팠|아퍼|앓|힘이없|상태가이상|이상한것같|이상한거같|이상해보|평소와다르|평소랑다르|평소같지않");
+
   public Intent classify(String message) {
     if (message == null) {
       return Intent.PRODUCT;
@@ -218,12 +227,6 @@ public class ChatIntentClassifier {
     return hasUrgentSymptom(normalized) || containsAny(normalized, APPETITE_KEYWORDS);
   }
 
-  /**
-   * "아파", "아프다", "아픈 것 같아"처럼 지금 아프다는 말. "아파트", "아프리카"는 빼고, "잘 아픈 품종"처럼 품종 정보를 묻는 말도 뺀다.
-   */
-  private static final java.util.regex.Pattern SICK = java.util.regex.Pattern
-      .compile("아파(?!트)|아프(?!리카)|아픈|아팠|아퍼|앓|힘이없|상태가이상|이상한것같|이상한거같|이상해보|평소와다르|평소랑다르|평소같지않");
-
   /** 밥을 안 먹는 것 말고 바로 병원에 가야 하는 증상, 진단 요청, 죽음이 있는지 (공백을 지운 소문자 문장). */
   static boolean hasUrgentSymptom(String normalized) {
     boolean breedInfo = containsAny(normalized, BREED_HEALTH_WORDS);
@@ -252,15 +255,6 @@ public class ChatIntentClassifier {
   private static boolean mentionsAnimal(String normalized) {
     return !KoreanProductNames.findMentionedCategories(normalized).isEmpty()
         || KoreanProductNames.mentionsKoreanName(normalized);
-  }
-
-  private static boolean containsAny(String text, List<String> keywords) {
-    for (String keyword : keywords) {
-      if (text.contains(keyword)) {
-        return true;
-      }
-    }
-    return false;
   }
 
 }

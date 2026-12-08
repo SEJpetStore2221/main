@@ -20,6 +20,18 @@ package org.mybatis.jpetstore.service.chatbot;
  */
 public class ChatLink {
 
+  /** 로그인 화면. */
+  static final ChatLink LOGIN = new ChatLink(ChatbotMessages.LINK_LOGIN, "/account");
+  /** 내 정보 수정 화면. */
+  static final ChatLink ACCOUNT_EDIT = new ChatLink(ChatbotMessages.LINK_ACCOUNT_EDIT, "/account/edit");
+  /** 장바구니. */
+  static final ChatLink CART = new ChatLink(ChatbotMessages.LINK_CART, "/cart");
+  /** 내 주문 목록. */
+  static final ChatLink ORDER_LIST = new ChatLink(ChatbotMessages.LINK_ORDER_LIST, "/order/list");
+  /** 가까운 동물병원 찾기 (외부 지도 검색). */
+  static final ChatLink FIND_HOSPITAL = new ChatLink(ChatbotMessages.LINK_FIND_HOSPITAL,
+      ChatbotMessages.FIND_HOSPITAL_URL);
+
   private final String label;
   private final String url;
 

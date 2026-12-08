@@ -15,6 +15,7 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -171,7 +172,7 @@ final class PetCareGuide {
 
   /** 상품마다 [키우는 법·특징 보기] 버튼 (정보가 있는 상품만, 최대 3개). 누르면 키우는 법과 특징을 묻는 질문이 간다. */
   static List<ChatAction> infoActions(List<String> productIds) {
-    List<ChatAction> actions = new java.util.ArrayList<>();
+    List<ChatAction> actions = new ArrayList<>();
     for (String productId : productIds) {
       Entry entry = GUIDES.get(productId);
       if (entry != null && actions.size() < 3) {

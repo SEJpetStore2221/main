@@ -15,6 +15,8 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -36,8 +38,8 @@ import org.springframework.stereotype.Component;
  * <li>코드 주입: 스크립트 태그, SQL 주입, 템플릿 표현식</li>
  * <li>남용: 너무 긴 질문, 같은 세션이나 같은 IP 의 너무 잦은 요청 (Claude·임베딩 API 비용/한도 보호)</li>
  * </ul>
- * 띄어쓰기, 대소문자, 전각 문자, 보이지 않는 문자로 피해 가지 못하도록 정규화한 뒤 비교한다. 지금 챗봇은 LLM 으로 문장을 만들지 않아 프롬프트로 동작을 바꿀 수는 없지만, 나중에 LLM 을 붙여도 같은
- * 검사가 먼저 걸리도록 입구에 둔다.
+ * 띄어쓰기, 대소문자, 전각 문자, 보이지 않는 문자로 피해 가지 못하도록 정규화한 뒤 비교한다. 답변 일부는 Claude 가 쓰므로 ({@link ClaudeAnswerWriter}), 이 검사가 AI 호출보다
+ * 먼저 걸리도록 입구에 둔다.
  */
 @Component
 public class ChatInputGuard {
@@ -84,6 +86,9 @@ public class ChatInputGuard {
   public static final String TOO_LONG_REPLY = ChatbotMessages.tooLong(MAX_LENGTH);
   public static final String TOO_MANY_REPLY = ChatbotMessages.TOO_MANY;
 
+  /** IP 별 최근 1분 요청 시각. */
+  private final Map<String, Deque<Long>> byClient = new ConcurrentHashMap<>();
+
   /** 문제가 없으면 null, 막아야 하면 사용자에게 보여줄 답변. */
   public String check(String message) {
     if (message == null) {
@@ -105,7 +110,17 @@ public class ChatInputGuard {
     return null;
   }
 
-  private final Map<String, Deque<Long>> byClient = new ConcurrentHashMap<>();
+  /**
+   * 막힌 질문을 로그에 남길 때 쓰는 앞부분 (80자). 줄바꿈을 지워 로그 위조(가짜 로그 줄 끼워 넣기)를 막는다.
+   *
+   * @param message
+   *          막힌 질문
+   *
+   * @return 로그에 남길 문자열
+   */
+  public static String logExcerpt(String message) {
+    return (message.length() > 80 ? message.substring(0, 80) + "..." : message).replaceAll("[\\r\\n\\t]", " ");
+  }
 
   /**
    * 같은 세션은 1분에 {@link #MAX_REQUESTS_PER_MINUTE}번, 같은 IP 는 {@link #MAX_REQUESTS_PER_MINUTE_PER_CLIENT}번까지 질문할 수 있다. 세션은
@@ -170,9 +185,7 @@ public class ChatInputGuard {
       if (times == null) {
         times = new ArrayDeque<>();
       }
-      while (!times.isEmpty() && now - times.peekFirst() >= WINDOW_MILLIS) {
-        times.pollFirst();
-      }
+      dropExpired(times, now);
       if (times.size() >= MAX_REQUESTS_PER_MINUTE) {
         session.setAttribute(SESSION_KEY, times);
         return false;
@@ -187,15 +200,6 @@ public class ChatInputGuard {
   static String normalize(String message) {
     String text = Normalizer.normalize(message, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
     return text.replaceAll("[\\s\\p{Cf}\\p{Cc}]+", "");
-  }
-
-  private static boolean containsAny(String text, List<String> patterns) {
-    for (String pattern : patterns) {
-      if (text.contains(pattern)) {
-        return true;
-      }
-    }
-    return false;
   }
 
 }

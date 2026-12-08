@@ -21,7 +21,19 @@
 
 <mapper namespace="org.mybatis.jpetstore.mapper.QuizMapper">
 
+  <!-- A store-made (BASE) question that is complete and not a published review AI quiz. The quiz table is aliased q. -->
+  <sql id="usableBaseQuiz">
+    q.origin='BASE' AND q.answer BETWEEN 1 AND 4
+    AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0
+    AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0
+    AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=q.quizid)
+  </sql>
 
+  <!-- Number of usable base questions of the product whose id is in the column given as productIdColumn. -->
+  <sql id="baseQuizCount">
+    (SELECT count(*) FROM quiz q WHERE q.productid=${productIdColumn}
+    AND <include refid="org.mybatis.jpetstore.mapper.QuizMapper.usableBaseQuiz"/>)
+  </sql>
 
   <select id="getQuizListByProduct" resultType="Quiz">
     SELECT
@@ -37,19 +49,17 @@
       Q.EXPLANATION
     FROM QUIZ Q
     JOIN PRODUCT P ON Q.PRODUCTID = P.PRODUCTID
-    WHERE Q.PRODUCTID = #{value} AND q.origin='BASE' AND q.answer BETWEEN 1 AND 4 AND length(trim(q.question))>0 AND length(trim(q.choice1))>0 AND length(trim(q.choice2))>0 AND length(trim(q.choice3))>0 AND length(trim(q.choice4))>0 AND length(trim(q.explanation))>0 AND NOT EXISTS(SELECT 1 FROM review_ai_quiz_publication pub WHERE pub.quizid=Q.quizid)
+    WHERE Q.PRODUCTID = #{value} AND <include refid="usableBaseQuiz"/>
     ORDER BY Q.QUIZID
   </select>
-
 
  <select id="getReviewQuizListByProduct" resultType="Quiz">
  SELECT published.*,p.name AS productName FROM quiz published
  JOIN review_ai_quiz_publication pub ON pub.quizid=published.quizid JOIN review_ai_quiz q ON q.candidateid=pub.candidateid
  JOIN product p ON p.productid=q.productid JOIN quiz_moderation m ON m.candidateid=q.candidateid
- WHERE q.productid=#{value} AND m.is_approved=1 AND m.version=pub.candidate_version
+ WHERE q.productid=#{value}
  AND <include refid="org.mybatis.jpetstore.mapper.AdminQuizMapper.currentCandidate"/>
- AND published.productid=q.productid AND published.question=q.question AND published.choice1=q.choice1 AND published.choice2=q.choice2
- AND published.choice3=q.choice3 AND published.choice4=q.choice4 AND published.answer=q.answer AND published.explanation=q.explanation
+ AND <include refid="org.mybatis.jpetstore.mapper.AdminQuizMapper.approvedPublication"/>
  ORDER BY published.quizid
  </select>
  <select id="lockQuiz" resultType="Quiz" useCache="false" flushCache="true">SELECT q.*,p.name AS productName FROM quiz q JOIN product p ON p.productid=q.productid WHERE q.quizid=#{value} FOR SHARE OF q</select>

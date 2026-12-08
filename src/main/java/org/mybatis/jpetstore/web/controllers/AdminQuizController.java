@@ -15,20 +15,30 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
+import java.util.List;
+
 import javax.servlet.http.HttpSession;
 
+import org.mybatis.jpetstore.domain.ReviewQuizSource;
 import org.mybatis.jpetstore.service.AdminQuizService;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin/quizzes")
 public class AdminQuizController {
+  /** Session attribute holding the quiz page form token (also checked by the generation button). */
+  static final String QUIZ_CSRF = "adminQuizCsrf";
+
   private final AdminQuizService service;
 
   public AdminQuizController(AdminQuizService service) {
@@ -36,11 +46,7 @@ public class AdminQuizController {
   }
 
   private String username(HttpSession session) {
-    Object value = session.getAttribute("accountBean");
-    if (!(value instanceof AccountController.AccountSession))
-      return null;
-    AccountController.AccountSession account = (AccountController.AccountSession) value;
-    return account.isAuthenticated() ? account.getAccount().getUsername() : null;
+    return AccountController.getSignedInUsername(session);
   }
 
   @GetMapping
@@ -60,7 +66,7 @@ public class AdminQuizController {
     page = AdminPageSupport.paginate(model, page, total);
     model.addAttribute("query", query);
     model.addAttribute("quizzes", service.list(user, status, page, sort, query));
-    AdminPageSupport.csrf(session, "adminQuizCsrf");
+    AdminPageSupport.csrf(session, QUIZ_CSRF);
     model.addAttribute("adminSection", "quizzes");
     model.addAttribute("adminTitle", "후기 기반 AI 퀴즈 검수");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
@@ -87,10 +93,9 @@ public class AdminQuizController {
     service.validateSort(sort);
     AdminPageSupport.requirePage(page);
     model.addAttribute("quiz", service.getCandidate(user, candidateId));
-    java.util.List<org.mybatis.jpetstore.domain.ReviewQuizSource> sources = service.getSources(user, candidateId);
+    List<ReviewQuizSource> sources = service.getSources(user, candidateId);
     model.addAttribute("sources", sources);
-    model.addAttribute("sourceWarningCount",
-        sources.stream().filter(org.mybatis.jpetstore.domain.ReviewQuizSource::isChanged).count());
+    model.addAttribute("sourceWarningCount", sources.stream().filter(ReviewQuizSource::isChanged).count());
     model.addAttribute("status", status);
     model.addAttribute("sort", sort);
     model.addAttribute("query", service.normalizeQuery(query));
@@ -98,7 +103,7 @@ public class AdminQuizController {
     model.addAttribute("adminSection", "quizzes");
     model.addAttribute("adminTitle", "퀴즈 검수 상세");
     model.addAttribute("adminStylesheet", "admin-reviews.css");
-    AdminPageSupport.csrf(session, "adminQuizCsrf");
+    AdminPageSupport.csrf(session, QUIZ_CSRF);
     return "admin/QuizDetail";
   }
 
@@ -113,7 +118,7 @@ public class AdminQuizController {
     String user = username(session);
     if (user == null)
       return "redirect:/account";
-    if (!csrf.equals(session.getAttribute("adminQuizCsrf")))
+    if (!csrf.equals(session.getAttribute(QUIZ_CSRF)))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "요청을 다시 시도하세요.");
     service.validateStatus(status);
     service.validateSort(sort);

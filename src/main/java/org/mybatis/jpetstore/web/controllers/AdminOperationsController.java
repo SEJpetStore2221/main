@@ -15,22 +15,32 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 import javax.servlet.http.HttpSession;
 
+import org.mybatis.jpetstore.domain.Order;
 import org.mybatis.jpetstore.service.AdminOperationsService;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin")
 public class AdminOperationsController {
+  /** Order status names, plus the name shown for a status the store does not know. */
+  private static final Map<String, String> STATUS_LABELS = statusLabels();
+
   private final AdminOperationsService service;
 
   public AdminOperationsController(AdminOperationsService service) {
@@ -38,13 +48,16 @@ public class AdminOperationsController {
   }
 
   private String user(HttpSession session) {
-    Object bean = session.getAttribute("accountBean");
-    if (bean instanceof AccountController.AccountSession) {
-      AccountController.AccountSession account = (AccountController.AccountSession) bean;
-      if (account.isAuthenticated())
-        return account.getAccount().getUsername();
-    }
-    throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자로 로그인하세요.");
+    String username = AccountController.getSignedInUsername(session);
+    if (username == null)
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자로 로그인하세요.");
+    return username;
+  }
+
+  private static Map<String, String> statusLabels() {
+    Map<String, String> labels = new HashMap<>(Order.STATUS_LABELS);
+    labels.put("UNKNOWN", "상태 확인 필요");
+    return Collections.unmodifiableMap(labels);
   }
 
   private Map<String, Object> context(HttpSession session, Model model, Map<String, String> params, boolean orders) {
@@ -60,20 +73,13 @@ public class AdminOperationsController {
     model.addAttribute("adminTitle", orders ? "주문 관리" : "재고 관리");
     model.addAttribute("adminStylesheet", "admin-operations.css");
     model.addAttribute("page", page(params));
-    model.addAttribute("statusLabels", Map.of("P", "배송 준비", "S", "배송 중", "D", "배송 완료", "UNKNOWN", "상태 확인 필요"));
+    model.addAttribute("statusLabels", STATUS_LABELS);
     AdminPageSupport.csrf(session, "adminOperationsCsrf");
     return f;
   }
 
-  private int page(Map<String, String> p) {
-    try {
-      int n = Integer.parseInt(p.getOrDefault("page", "1"));
-      if (n < 1 || n > 1000000)
-        throw new NumberFormatException();
-      return n;
-    } catch (NumberFormatException ex) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
-    }
+  private static int page(Map<String, String> p) {
+    return AdminPageSupport.pageNumber(p, "page");
   }
 
   @GetMapping("/orders")

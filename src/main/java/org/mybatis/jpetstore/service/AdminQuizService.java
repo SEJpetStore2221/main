@@ -16,8 +16,11 @@
 package org.mybatis.jpetstore.service;
 
 import java.util.List;
+import java.util.Objects;
 
+import org.mybatis.jpetstore.domain.Review;
 import org.mybatis.jpetstore.domain.ReviewQuizCandidate;
+import org.mybatis.jpetstore.domain.ReviewQuizSource;
 import org.mybatis.jpetstore.mapper.AdminQuizMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -62,9 +65,7 @@ public class AdminQuizService {
     requireAdmin(username);
     validateStatus(status);
     validateSort(sort);
-    if (page < 1 || page > 1000000)
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-    return mapper.listFiltered(status, (page - 1) * 20, sort, normalizeQuery(query));
+    return mapper.listFiltered(status, AdminModerationRules.offset(page), sort, normalizeQuery(query));
   }
 
   public ReviewQuizCandidate getCandidate(String username, int candidateId) {
@@ -88,7 +89,7 @@ public class AdminQuizService {
   public boolean moderate(String username, int candidateId, int approved, String reason, long expectedVersion) {
     requireAdmin(username);
     String cleaned = AdminModerationRules.reason(approved, reason);
-    org.mybatis.jpetstore.domain.ReviewQuizCandidate initial = mapper.getCandidate(candidateId);
+    ReviewQuizCandidate initial = mapper.getCandidate(candidateId);
     if (initial == null)
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     // All purchase/publication paths lock product before candidate.
@@ -97,29 +98,34 @@ public class AdminQuizService {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     Long storedVersion = mapper.getVersion(candidateId);
     AdminModerationRules.version(storedVersion, expectedVersion);
-    org.mybatis.jpetstore.domain.ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
+    ReviewQuizCandidate candidate = mapper.getCandidate(candidateId);
 
     if (Integer.valueOf(approved).equals(mapper.getApproval(candidateId))
         && !(approved == 1 && candidate.isProductChanged()))
       return false;
-    if (approved == 1 && mapper.getSources(candidateId).isEmpty())
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 없는 후보는 통과시킬 수 없습니다.");
     if (approved == 1) {
-      if (mapper.getSources(candidateId).stream().anyMatch(source -> !"APPROVED".equals(source.getSourceStatus())))
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 삭제·변경·반려되었습니다. 현재 승인된 후기로 새 후보를 생성하세요.");
-      for (org.mybatis.jpetstore.domain.ReviewQuizSource source : mapper.getSources(candidateId)) {
-        org.mybatis.jpetstore.domain.Review current = mapper.lockApprovedSource(source.getReviewId(),
-            candidate.getProductId());
-        if (current == null || !java.util.Objects.equals(current.getContent(), source.getSourceContent()))
-          throw new ResponseStatusException(HttpStatus.CONFLICT, "검수 도중 근거 후기가 변경되었습니다.");
-      }
+      lockCurrentSources(candidate);
       mapper.markReviewedContent(candidateId);
     }
     mapper.save(candidateId, approved, username, approved == 1 ? null : cleaned);
     return true;
   }
 
-  public List<org.mybatis.jpetstore.domain.ReviewQuizSource> getSources(String username, int candidateId) {
+  /** Checks every source review is still approved and unchanged, and locks them until the approval is saved. */
+  private void lockCurrentSources(ReviewQuizCandidate candidate) {
+    List<ReviewQuizSource> sources = mapper.getSources(candidate.getCandidateId());
+    if (sources.isEmpty())
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 없는 후보는 통과시킬 수 없습니다.");
+    if (sources.stream().anyMatch(source -> !"APPROVED".equals(source.getSourceStatus())))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "근거 후기가 삭제·변경·반려되었습니다. 현재 승인된 후기로 새 후보를 생성하세요.");
+    for (ReviewQuizSource source : sources) {
+      Review current = mapper.lockApprovedSource(source.getReviewId(), candidate.getProductId());
+      if (current == null || !Objects.equals(current.getContent(), source.getSourceContent()))
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "검수 도중 근거 후기가 변경되었습니다.");
+    }
+  }
+
+  public List<ReviewQuizSource> getSources(String username, int candidateId) {
     requireAdmin(username);
     return mapper.getSources(candidateId);
   }

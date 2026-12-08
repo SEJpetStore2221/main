@@ -41,7 +41,7 @@ public class CartAnswerService {
     if (cart == null || cart.getNumberOfItems() == 0) {
       String reply = ChatbotMessages.CART_EMPTY + (signedIn ? "" : "\n" + ChatbotMessages.CART_EMPTY_BEFORE_LOGIN);
       String example = ChatbotMessages.EXAMPLE_QUESTIONS.get(0);
-      return new ChatReply("ok", reply, null).withActions(List.of(new ChatAction(example, example)));
+      return ChatReply.ok(reply).withActions(List.of(ChatAction.question(example)));
     }
 
     StringBuilder reply = new StringBuilder(
@@ -57,15 +57,15 @@ public class CartAnswerService {
       count += cartItem.getQuantity();
     }
     reply.append('\n').append(ChatbotMessages.cartTotal(count, cart.getSubTotal()));
-    links.add(new ChatLink(ChatbotMessages.LINK_CART, "/cart"));
+    links.add(ChatLink.CART);
     if (signedIn) {
       reply.append('\n').append(ChatbotMessages.CART_CHECKOUT_QUIZ);
       links.add(new ChatLink(ChatbotMessages.LINK_CHECKOUT, "/cart/checkout"));
     } else {
       reply.append('\n').append(ChatbotMessages.CART_LOGIN_TO_CHECKOUT);
-      links.add(new ChatLink(ChatbotMessages.LINK_LOGIN, "/account"));
+      links.add(ChatLink.LOGIN);
     }
-    return new ChatReply("ok", reply.toString(), null, null, links);
+    return ChatReply.okWithLinks(reply.toString(), links);
   }
 
 }

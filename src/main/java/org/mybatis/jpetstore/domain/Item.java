@@ -28,25 +28,6 @@ public class Item implements Serializable {
 
   /** The item id. */
   private String itemId;
-  private int baseQuizCount;
-  private boolean quizReviewRequired;
-
-  public int getBaseQuizCount() {
-    return baseQuizCount;
-  }
-
-  public void setBaseQuizCount(int value) {
-    baseQuizCount = value;
-  }
-
-  public boolean isQuizReviewRequired() {
-    return quizReviewRequired;
-  }
-
-  public void setQuizReviewRequired(boolean value) {
-    quizReviewRequired = value;
-  }
-
   /** The list price. */
   private BigDecimal listPrice;
   /** The unit cost. */
@@ -69,6 +50,10 @@ public class Item implements Serializable {
   private Product product;
   /** The quantity. */
   private int quantity;
+  /** The number of usable base quiz questions of the product (read when an order is placed). */
+  private int baseQuizCount;
+  /** Whether the base quiz must be checked again after the product was changed. */
+  private boolean quizReviewRequired;
 
   /**
    * Gets the item id.
@@ -296,6 +281,22 @@ public class Item implements Serializable {
    */
   public void setAttribute5(String attribute5) {
     this.attribute5 = attribute5;
+  }
+
+  public int getBaseQuizCount() {
+    return baseQuizCount;
+  }
+
+  public void setBaseQuizCount(int baseQuizCount) {
+    this.baseQuizCount = baseQuizCount;
+  }
+
+  public boolean isQuizReviewRequired() {
+    return quizReviewRequired;
+  }
+
+  public void setQuizReviewRequired(boolean quizReviewRequired) {
+    this.quizReviewRequired = quizReviewRequired;
   }
 
   @Override

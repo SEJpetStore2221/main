@@ -15,6 +15,7 @@
  */
 package org.mybatis.jpetstore.web.controllers;
 
+import java.util.Map;
 import java.util.UUID;
 
 import javax.servlet.http.HttpSession;
@@ -32,6 +33,24 @@ public final class AdminPageSupport {
   public static void requirePage(int page) {
     if (page < 1)
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+  }
+
+  /**
+   * Reads a page number parameter (1 when missing).
+   *
+   * @throws ResponseStatusException
+   *           BAD_REQUEST if it is not a number between 1 and {@link AdminModerationRules#MAX_PAGE}
+   */
+  public static int pageNumber(Map<String, String> params, String key) {
+    try {
+      int page = Integer.parseInt(params.getOrDefault(key, "1"));
+      if (page >= 1 && page <= AdminModerationRules.MAX_PAGE) {
+        return page;
+      }
+    } catch (NumberFormatException e) {
+      // reported below
+    }
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "페이지를 확인하세요.");
   }
 
   public static int paginate(Model model, int page, int total) {

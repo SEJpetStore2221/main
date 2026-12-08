@@ -15,17 +15,14 @@
  */
 package org.mybatis.jpetstore.domain;
 
+import java.time.LocalDateTime;
+
+/**
+ * A review as the admin moderation screens show it: the review with its moderation status and product name.
+ */
 public class ModeratedReview {
+
   private long version;
-
-  public long getVersion() {
-    return version;
-  }
-
-  public void setVersion(long value) {
-    version = value;
-  }
-
   private int reviewId;
   private String productId;
   private String productName;
@@ -35,8 +32,16 @@ public class ModeratedReview {
   private String status;
   private String reviewedBy;
   private String rejectionReason;
-  private java.time.LocalDateTime createdAt;
-  private java.time.LocalDateTime reviewedAt;
+  private LocalDateTime createdAt;
+  private LocalDateTime reviewedAt;
+
+  public long getVersion() {
+    return version;
+  }
+
+  public void setVersion(long value) {
+    version = value;
+  }
 
   public int getReviewId() {
     return reviewId;
@@ -110,19 +115,19 @@ public class ModeratedReview {
     rejectionReason = value;
   }
 
-  public java.time.LocalDateTime getCreatedAt() {
+  public LocalDateTime getCreatedAt() {
     return createdAt;
   }
 
-  public void setCreatedAt(java.time.LocalDateTime value) {
+  public void setCreatedAt(LocalDateTime value) {
     createdAt = value;
   }
 
-  public java.time.LocalDateTime getReviewedAt() {
+  public LocalDateTime getReviewedAt() {
     return reviewedAt;
   }
 
-  public void setReviewedAt(java.time.LocalDateTime value) {
+  public void setReviewedAt(LocalDateTime value) {
     reviewedAt = value;
   }
 }

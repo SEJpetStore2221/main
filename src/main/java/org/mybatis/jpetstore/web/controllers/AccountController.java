@@ -32,6 +32,7 @@ import org.mybatis.jpetstore.service.CatalogService;
 import org.mybatis.jpetstore.service.QuizService;
 import org.mybatis.jpetstore.service.ReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +40,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The Class AccountController.
@@ -61,6 +63,10 @@ public class AccountController {
   public static final String AFTER_SIGNON = "afterSignon";
   /** The pre-purchase quiz, which needs a signed-in user. */
   public static final String AFTER_SIGNON_QUIZ = "/quiz";
+  /** Session attribute holding the {@link AccountSession} (the JSPs read it as sessionScope.accountBean). */
+  public static final String ACCOUNT_SESSION = "accountBean";
+  /** Session attribute holding the token the account edit form must send back. */
+  private static final String EDIT_CSRF = "accountEditCsrf";
 
   /** The language list. */
   private static final List<String> LANGUAGE_LIST = Collections.unmodifiableList(Arrays.asList("english", "japanese"));
@@ -116,7 +122,7 @@ public class AccountController {
     account.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(account.getFavouriteCategoryId());
     request.changeSessionId();
-    session.setAttribute("accountBean", new AccountSession(account, myList, true));
+    session.setAttribute(ACCOUNT_SESSION, new AccountSession(account, myList, true));
     // a buyer sent here from the quiz goes back to it
     Object next = session.getAttribute(AFTER_SIGNON);
     session.removeAttribute(AFTER_SIGNON);
@@ -179,23 +185,21 @@ public class AccountController {
    */
   @GetMapping("/edit")
   public String editAccountForm(HttpSession session, Model model) {
-    AccountSession accountSession = (AccountSession) session.getAttribute("accountBean");
-    if (accountSession == null || !accountSession.isAuthenticated())
+    Account account = getSignedInAccount(session);
+    if (account == null)
       return "redirect:/account";
-    AdminPageSupport.csrf(session, "accountEditCsrf");
-    if (accountSession != null) {
-      String username = accountSession.getAccount().getUsername();
-      List<PurchasedAnimal> animals = quizService.getPurchasedAnimalList(username);
-      model.addAttribute("account", accountSession.getAccount());
-      model.addAttribute("purchasedAnimals", animals);
-      // 같은 동물을 여러 번 사도 후기는 1개라서 상품별로 한 줄만
-      Map<String, PurchasedAnimal> products = new LinkedHashMap<>();
-      for (PurchasedAnimal animal : animals) {
-        products.putIfAbsent(animal.getProductId(), animal);
-      }
-      model.addAttribute("reviewProducts", products.values());
-      model.addAttribute("myReviews", reviewService.getReviewMapByUser(username));
+    AdminPageSupport.csrf(session, EDIT_CSRF);
+    String username = account.getUsername();
+    List<PurchasedAnimal> animals = quizService.getPurchasedAnimalList(username);
+    model.addAttribute("account", account);
+    model.addAttribute("purchasedAnimals", animals);
+    // 같은 동물을 여러 번 사도 후기는 1개라서 상품별로 한 줄만
+    Map<String, PurchasedAnimal> products = new LinkedHashMap<>();
+    for (PurchasedAnimal animal : animals) {
+      products.putIfAbsent(animal.getProductId(), animal);
     }
+    model.addAttribute("reviewProducts", products.values());
+    model.addAttribute("myReviews", reviewService.getReviewMapByUser(username));
     model.addAttribute("languages", LANGUAGE_LIST);
     model.addAttribute("categories", CATEGORY_LIST);
     return EDIT_ACCOUNT_VIEW;
@@ -214,20 +218,47 @@ public class AccountController {
   @PostMapping("/edit")
   public String editAccount(@ModelAttribute Account account, HttpSession session,
       @RequestParam(value = "csrf", defaultValue = "") String csrf) {
-    Object value = session.getAttribute("accountBean");
-    if (!(value instanceof AccountSession) || !((AccountSession) value).isAuthenticated())
+    String username = getSignedInUsername(session);
+    if (username == null)
       return "redirect:/account";
-    AccountSession signedIn = (AccountSession) value;
-    if (!signedIn.getAccount().getUsername().equals(account.getUsername()) || csrf.isEmpty()
-        || !csrf.equals(session.getAttribute("accountEditCsrf")))
-      throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-    account.setUsername(signedIn.getAccount().getUsername());
+    if (!username.equals(account.getUsername()) || csrf.isEmpty() || !csrf.equals(session.getAttribute(EDIT_CSRF)))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    account.setUsername(username);
     accountService.updateAccount(account);
     Account updatedAccount = accountService.getAccount(account.getUsername());
     updatedAccount.setPassword(null);
     List<Product> myList = catalogService.getProductListByCategory(updatedAccount.getFavouriteCategoryId());
-    session.setAttribute("accountBean", new AccountSession(updatedAccount, myList, true));
+    session.setAttribute(ACCOUNT_SESSION, new AccountSession(updatedAccount, myList, true));
     return "redirect:/account/edit";
+  }
+
+  /**
+   * The signed-in account.
+   *
+   * @param session
+   *          the session (may be null)
+   *
+   * @return the account, or null if nobody is signed in
+   */
+  public static Account getSignedInAccount(HttpSession session) {
+    Object value = session == null ? null : session.getAttribute(ACCOUNT_SESSION);
+    if (value instanceof AccountSession && ((AccountSession) value).isAuthenticated()) {
+      return ((AccountSession) value).getAccount();
+    }
+    return null;
+  }
+
+  /**
+   * The signed-in user's id.
+   *
+   * @param session
+   *          the session (may be null)
+   *
+   * @return the username, or null if nobody is signed in
+   */
+  public static String getSignedInUsername(HttpSession session) {
+    Account account = getSignedInAccount(session);
+    return account == null ? null : account.getUsername();
   }
 
   /**

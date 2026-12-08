@@ -16,6 +16,7 @@
 package org.mybatis.jpetstore.domain;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 
@@ -29,6 +30,25 @@ public class ReviewQuizCandidate implements Serializable {
   private int candidateId;
   private boolean productChanged;
   private String currentProductDescription;
+  private String productId;
+  private String productName;
+  private String question;
+  private String choice1;
+  private String choice2;
+  private String choice3;
+  private String choice4;
+  private int answer;
+  private String explanation;
+  private String status;
+  private String reviewedBy;
+  private String rejectionReason;
+  private LocalDateTime createdAt;
+  private LocalDateTime reviewedAt;
+  private long version;
+  private String generationRequestId;
+  private String generationPayloadHash;
+  private Integer publishedQuizId;
+  private boolean publicationCurrent;
 
   public boolean isProductChanged() {
     return productChanged;
@@ -45,16 +65,6 @@ public class ReviewQuizCandidate implements Serializable {
   public void setCurrentProductDescription(String value) {
     currentProductDescription = value;
   }
-
-  private String productId;
-  private String productName;
-  private String question;
-  private String choice1;
-  private String choice2;
-  private String choice3;
-  private String choice4;
-  private int answer;
-  private String explanation;
 
   public int getCandidateId() {
     return candidateId;
@@ -157,8 +167,6 @@ public class ReviewQuizCandidate implements Serializable {
     return choice == answer;
   }
 
-  private String status;
-
   public String getStatus() {
     return status;
   }
@@ -166,8 +174,6 @@ public class ReviewQuizCandidate implements Serializable {
   public void setStatus(String value) {
     status = value;
   }
-
-  private String reviewedBy;
 
   public String getReviewedBy() {
     return reviewedBy;
@@ -177,8 +183,6 @@ public class ReviewQuizCandidate implements Serializable {
     reviewedBy = value;
   }
 
-  private String rejectionReason;
-
   public String getRejectionReason() {
     return rejectionReason;
   }
@@ -187,27 +191,21 @@ public class ReviewQuizCandidate implements Serializable {
     rejectionReason = value;
   }
 
-  private java.time.LocalDateTime createdAt;
-
-  public java.time.LocalDateTime getCreatedAt() {
+  public LocalDateTime getCreatedAt() {
     return createdAt;
   }
 
-  public void setCreatedAt(java.time.LocalDateTime value) {
+  public void setCreatedAt(LocalDateTime value) {
     createdAt = value;
   }
 
-  private java.time.LocalDateTime reviewedAt;
-
-  public java.time.LocalDateTime getReviewedAt() {
+  public LocalDateTime getReviewedAt() {
     return reviewedAt;
   }
 
-  public void setReviewedAt(java.time.LocalDateTime value) {
+  public void setReviewedAt(LocalDateTime value) {
     reviewedAt = value;
   }
-
-  private long version;
 
   public long getVersion() {
     return version;
@@ -217,8 +215,6 @@ public class ReviewQuizCandidate implements Serializable {
     version = value;
   }
 
-  private String generationRequestId;
-
   public String getGenerationRequestId() {
     return generationRequestId;
   }
@@ -226,8 +222,6 @@ public class ReviewQuizCandidate implements Serializable {
   public void setGenerationRequestId(String value) {
     generationRequestId = value;
   }
-
-  private String generationPayloadHash;
 
   public String getGenerationPayloadHash() {
     return generationPayloadHash;
@@ -237,8 +231,6 @@ public class ReviewQuizCandidate implements Serializable {
     generationPayloadHash = value;
   }
 
-  private Integer publishedQuizId;
-
   public Integer getPublishedQuizId() {
     return publishedQuizId;
   }
@@ -246,8 +238,6 @@ public class ReviewQuizCandidate implements Serializable {
   public void setPublishedQuizId(Integer value) {
     publishedQuizId = value;
   }
-
-  private boolean publicationCurrent;
 
   public boolean getPublicationCurrent() {
     return publicationCurrent;

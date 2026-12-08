@@ -17,17 +17,29 @@ package org.mybatis.jpetstore.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.*;
+import java.time.format.DateTimeParseException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import org.mybatis.jpetstore.mapper.AdminCatalogMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class AdminCatalogService {
+  /** Base quiz questions a product needs before it can go on sale. */
+  private static final int MIN_BASE_QUIZ_COUNT = QuizService.QUESTIONS_PER_ANIMAL;
+  /** Largest price and largest stock an admin can enter. */
+  private static final BigDecimal MAX_PRICE = new BigDecimal("99999999.99");
+  private static final int MAX_QUANTITY = 1000000;
+
   private final AdminCatalogMapper mapper;
   private final AdminAccessService access;
 
@@ -47,8 +59,9 @@ public class AdminCatalogService {
 
   public Map<String, Object> filter(String user, Map<String, String> input) {
     requireAdmin(user);
-    String status = input.getOrDefault("status", "ALL"), sort = input.getOrDefault("sort", "NAME"),
-        category = input.getOrDefault("category", "");
+    String status = input.getOrDefault("status", "ALL");
+    String sort = input.getOrDefault("sort", "NAME");
+    String category = input.getOrDefault("category", "");
     if (!Set.of("ALL", "ACTIVE", "ARCHIVED").contains(status) || !Set.of("NAME", "ID").contains(sort))
       throw bad("필터를 확인하세요.");
     if (!category.isEmpty() && categories(user).stream().noneMatch(c -> category.equals(c.get("id"))))
@@ -96,7 +109,8 @@ public class AdminCatalogService {
     Map<String, Object> v = values(user, input);
     if (Boolean.TRUE.equals(v.get("active")))
       throw bad("신규 상품은 판매 중지로 등록하고 기본 퀴즈 3개 이상 준비 후 판매를 시작하세요.");
-    String id = id(input, "id"), itemId = id(input, "itemId");
+    String id = id(input, "id");
+    String itemId = id(input, "itemId");
     v.put("id", id);
     v.put("itemId", itemId);
     v.put("label", safeName(input, "label"));
@@ -115,23 +129,25 @@ public class AdminCatalogService {
   public void update(String user, String id, Map<String, String> input) {
     requireAdmin(user);
     Map<String, Object> row = lock(id, input);
+    // Existing trusted image markup is preserved only when the description is unchanged.
+    boolean descriptionKept = Objects.equals(input.getOrDefault("description", ""), row.get("description"));
     Map<String, String> fields = new HashMap<>(input);
-    if (Objects.equals(input.getOrDefault("description", ""), row.get("description")))
+    if (descriptionKept)
       fields.put("description", "");
     Map<String, Object> v = values(user, fields);
     v.put("id", id);
     v.put("version", row.get("version"));
-    // Existing trusted image markup is preserved only when the description is unchanged.
-    if (Objects.equals(input.getOrDefault("description", ""), row.get("description")))
+    if (descriptionKept)
       v.put("description", row.get("description"));
     boolean contentChanged = !Objects.equals(v.get("category"), row.get("category"))
         || !Objects.equals(v.get("description"), row.get("description"));
     boolean reviewRequired = Boolean.TRUE.equals(row.get("quizReviewRequired"));
     boolean reviewed = "true".equals(input.get("baseReviewed"));
-    if (reviewed && ((Number) row.get("baseQuizCount")).intValue() < 3)
+    boolean enoughBaseQuiz = ((Number) row.get("baseQuizCount")).intValue() >= MIN_BASE_QUIZ_COUNT;
+    if (reviewed && !enoughBaseQuiz)
       throw bad("기본 퀴즈 3개 이상을 준비한 뒤 확인하세요.");
     if (Boolean.TRUE.equals(v.get("active")) && !contentChanged) {
-      if (((Number) row.get("baseQuizCount")).intValue() < 3)
+      if (!enoughBaseQuiz)
         throw bad("판매 시작에는 기본 퀴즈가 3개 이상 필요합니다.");
       if (reviewRequired && !reviewed)
         throw bad("변경된 상품 설명에 맞는 기본 퀴즈인지 확인해 주세요.");
@@ -158,7 +174,8 @@ public class AdminCatalogService {
   public void option(String user, String id, String itemId, Map<String, String> input, boolean create) {
     requireAdmin(user);
     lock(id, input);
-    String reason = text(input, "reason", 1, 500), label = safeName(input, "label");
+    String reason = text(input, "reason", 1, 500);
+    String label = safeName(input, "label");
     BigDecimal price = price(input);
     Map<String, Object> v = new HashMap<>();
     v.put("id", id);
@@ -239,7 +256,7 @@ public class AdminCatalogService {
   private BigDecimal price(Map<String, String> i) {
     try {
       BigDecimal p = new BigDecimal(i.getOrDefault("price", ""));
-      if (p.signum() < 0 || p.compareTo(new BigDecimal("99999999.99")) > 0 || p.scale() > 2)
+      if (p.signum() < 0 || p.compareTo(MAX_PRICE) > 0 || p.scale() > 2)
         throw bad("가격은 0 이상, 소수 둘째 자리까지 입력하세요.");
       return p;
     } catch (NumberFormatException e) {
@@ -250,7 +267,7 @@ public class AdminCatalogService {
   private int quantity(Map<String, String> i) {
     try {
       int n = Integer.parseInt(i.getOrDefault("qty", ""));
-      if (n < 0 || n > 1000000)
+      if (n < 0 || n > MAX_QUANTITY)
         throw bad("재고는 0~1,000,000으로 입력하세요.");
       return n;
     } catch (NumberFormatException e) {
@@ -259,28 +276,30 @@ public class AdminCatalogService {
   }
 
   private int offset(int page) {
-    if (page < 1 || page > 1000000)
+    if (page < 1 || page > AdminModerationRules.MAX_PAGE)
       throw bad("페이지를 확인하세요.");
-    return (page - 1) * 20;
+    return (page - 1) * AdminModerationRules.PAGE_SIZE;
   }
 
   public Map<String, Object> period(String user, String from, String to) {
     requireAdmin(user);
     try {
-      LocalDate a = LocalDate.parse(from), b = LocalDate.parse(to);
+      LocalDate a = LocalDate.parse(from);
+      LocalDate b = LocalDate.parse(to);
       if (a.isAfter(b) || b.isAfter(a.plusDays(365)) || a.getYear() < 2000 || b.getYear() > 2100)
         throw bad("기간은 2000~2100년 사이, 최대 366일로 선택하세요.");
-    } catch (java.time.format.DateTimeParseException e) {
+    } catch (DateTimeParseException e) {
       throw bad("조회 기간을 확인하세요.");
     }
     return new HashMap<>(Map.of("from", from, "to", to));
   }
 
-  @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Map<String, Object> report(String user, Map<String, Object> f, int page) {
     requireAdmin(user);
     int count = mapper.rankingCount(f);
-    page = Math.min(page, Math.max(1, (count + 19) / 20));
+    int size = AdminModerationRules.PAGE_SIZE;
+    page = Math.min(page, Math.max(1, (count + size - 1) / size));
     f.put("offset", offset(page));
     Map<String, Object> result = new HashMap<>();
     result.put("totals", mapper.totals(f));

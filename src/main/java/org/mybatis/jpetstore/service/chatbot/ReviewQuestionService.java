@@ -15,12 +15,17 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.mybatis.jpetstore.domain.Account;
 import org.mybatis.jpetstore.domain.Product;
@@ -88,24 +93,20 @@ public class ReviewQuestionService {
    */
   public ChatReply ask(String productId, String question, Account account) {
     if (question == null || question.isBlank()) {
-      return new ChatReply("ok", ChatbotMessages.EMPTY_QUESTION, null);
+      return ChatReply.ok(ChatbotMessages.EMPTY_QUESTION);
     }
     // 쓰는 법/지우는 법은 어느 상품이든 같다: 상품 페이지가 아니거나 후기가 없어도 안내한다
     if (asksHowTo(question)) {
-      return new ChatReply("ok", ChatbotMessages.REVIEW_HOW_TO, null);
+      return ChatReply.ok(ChatbotMessages.REVIEW_HOW_TO);
     }
-    Map<String, Product> products = new LinkedHashMap<>();
-    Map<String, String> names = new LinkedHashMap<>();
-    for (Product product : productEmbeddingMapper.getAllProducts()) {
-      products.put(product.getProductId(), product);
-      names.put(product.getProductId(), product.getName());
-    }
+    Map<String, Product> products = KoreanProductNames.productsById(productEmbeddingMapper.getAllProducts());
+    Map<String, String> names = KoreanProductNames.englishNamesOf(products.values());
     if (asksMyReviews(question)) {
       return myReviews(account, products);
     }
     // 회원별 후기 추적 막기: 작성자를 묻거나, 동물 이름이 아닌 영어 낱말(회원 아이디로 보이는 말)로 후기를 찾는 질문
     if (asksOtherUsers(question, names.values())) {
-      return new ChatReply("ok", ChatbotMessages.REVIEW_USER_BLOCKED, null);
+      return ChatReply.ok(ChatbotMessages.REVIEW_USER_BLOCKED);
     }
     // 1) "푸들 후기 어때?" → 그 품목 2) "강아지 후기" → 그 종류의 상품들 3) 지금 보고 있는 상품
     List<String> productIds = new ArrayList<>(KoreanProductNames.findMentioned(question, names));
@@ -121,7 +122,7 @@ public class ReviewQuestionService {
       productIds.add(productId);
     }
     if (productIds.isEmpty()) {
-      return new ChatReply("ok", ChatbotMessages.ASK_WHICH_REVIEW, null);
+      return ChatReply.ok(ChatbotMessages.ASK_WHICH_REVIEW);
     }
 
     StringBuilder summary = new StringBuilder(); // Claude 를 못 쓸 때 그대로 보여줄 정리
@@ -153,9 +154,9 @@ public class ReviewQuestionService {
     if (allReviews.isEmpty()) {
       List<ProductMatch> links = new ArrayList<>();
       for (String id : productIds) {
-        links.add(linkOf(products.get(id)));
+        links.add(ProductMatch.of(products.get(id)));
       }
-      return new ChatReply("ok", ChatbotMessages.noReviews(String.join("·", noReviewNames)), links);
+      return ChatReply.ok(ChatbotMessages.noReviews(String.join("·", noReviewNames)), links);
     }
 
     // 상자: 최신 후기 최대 3개. 더 있으면 후기가 있는 상품마다 [후기 더 보기] (상품 페이지)
@@ -183,20 +184,19 @@ public class ReviewQuestionService {
     if (ClaudeAnswerWriter.isSafety(answer)) {
       return SupportAnswers.safety(answer);
     }
-    return new ChatReply("ok", answer, null, null, moreLinks).withReviews(cards);
+    return ChatReply.okWithLinks(answer, moreLinks).withReviews(cards);
   }
 
   /** "내 리뷰 알려줘": 로그인한 본인이 쓴 후기 최대 3개. 더 있으면 [내 페이지로 가기]. 없으면 구매·후기 쓰기 안내. */
   private ChatReply myReviews(Account account, Map<String, Product> products) {
     if (account == null || account.getUsername() == null) {
-      return new ChatReply("ok", ChatbotMessages.MY_REVIEWS_LOGIN, null, null,
-          List.of(new ChatLink(ChatbotMessages.LINK_LOGIN, "/account")));
+      return ChatReply.okWithLinks(ChatbotMessages.MY_REVIEWS_LOGIN, List.of(ChatLink.LOGIN));
     }
     List<Review> reviews = reviewService.getReviewListByUser(account.getUsername());
     if (reviews.isEmpty()) {
       List<String> purchased = reviewService.getPurchasedProductIds(account.getUsername());
       if (purchased.isEmpty()) {
-        return new ChatReply("ok", ChatbotMessages.MY_REVIEWS_NO_PURCHASE, null, null,
+        return ChatReply.okWithLinks(ChatbotMessages.MY_REVIEWS_NO_PURCHASE,
             List.of(new ChatLink(ChatbotMessages.LINK_BROWSE, "/")));
       }
       List<ChatLink> links = new ArrayList<>();
@@ -208,7 +208,7 @@ public class ReviewQuestionService {
           links.add(new ChatLink(ChatbotMessages.writeReviewLink(displayName(id, products.get(id))), productUrl(id)));
         }
       }
-      return new ChatReply("ok", ChatbotMessages.MY_REVIEWS_NONE, null, null, links);
+      return ChatReply.okWithLinks(ChatbotMessages.MY_REVIEWS_NONE, links);
     }
     List<ReviewCard> cards = new ArrayList<>();
     for (int i = 0; i < reviews.size() && i < SHOWN_REVIEWS; i++) {
@@ -217,33 +217,26 @@ public class ReviewQuestionService {
     }
     List<ChatLink> links = reviews.size() > SHOWN_REVIEWS
         ? List.of(new ChatLink(ChatbotMessages.LINK_MY_PAGE, "/account/edit")) : List.of();
-    return new ChatReply("ok", ChatbotMessages.myReviewsIntro(reviews.size(), cards.size()), null, null, links)
+    return ChatReply.okWithLinks(ChatbotMessages.myReviewsIntro(reviews.size(), cards.size()), links)
         .withReviews(cards);
   }
 
   static boolean asksMyReviews(String question) {
     String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-    for (String word : MY_REVIEW_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
+    return containsAny(normalized, MY_REVIEW_WORDS);
   }
 
   /**
    * 다른 회원 / 특정 회원의 후기를 찾는 질문인지. 작성자를 묻는 말이 있거나, 동물 이름이 아닌 영어·숫자 낱말(예: "j2ee 리뷰")이 있으면 회원 아이디로 찾는 것으로 본다.
    */
-  static boolean asksOtherUsers(String question, java.util.Collection<String> englishProductNames) {
+  static boolean asksOtherUsers(String question, Collection<String> englishProductNames) {
     String lower = question.toLowerCase(Locale.ROOT);
     String normalized = lower.replaceAll("\\s+", "");
-    for (String word : OTHER_USER_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
+    if (containsAny(normalized, OTHER_USER_WORDS)) {
+      return true;
     }
     String productWords = String.join(" ", englishProductNames).toLowerCase(Locale.ROOT);
-    java.util.regex.Matcher token = java.util.regex.Pattern.compile("[a-z0-9_.@-]{2,}").matcher(lower);
+    Matcher token = Pattern.compile("[a-z0-9_.@-]{2,}").matcher(lower);
     while (token.find()) {
       String word = token.group();
       if (!COMMON_ENGLISH.contains(word) && !productWords.contains(word) && !word.matches("\\d+")) {
@@ -259,12 +252,7 @@ public class ReviewQuestionService {
 
   static boolean asksHowTo(String question) {
     String normalized = question.replaceAll("\\s+", "");
-    for (String word : HOW_TO_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
+    return containsAny(normalized, HOW_TO_WORDS);
   }
 
   /**
@@ -282,14 +270,6 @@ public class ReviewQuestionService {
     }
     List<String> koreanNames = KoreanProductNames.namesListOf(productId);
     return !koreanNames.isEmpty() ? koreanNames.get(0) : product.getName();
-  }
-
-  private static ProductMatch linkOf(Product product) {
-    ProductMatch match = new ProductMatch();
-    match.setProductId(product.getProductId());
-    match.setCategoryId(product.getCategoryId());
-    match.setName(product.getName());
-    return match;
   }
 
 }

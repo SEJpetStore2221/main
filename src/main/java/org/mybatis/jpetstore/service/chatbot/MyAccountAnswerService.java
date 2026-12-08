@@ -15,6 +15,8 @@
  */
 package org.mybatis.jpetstore.service.chatbot;
 
+import static org.mybatis.jpetstore.service.chatbot.ChatText.containsAny;
+
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,8 +68,7 @@ public class MyAccountAnswerService {
    */
   public ChatReply answer(String question, Account account) {
     if (account == null) {
-      return new ChatReply("ok", ChatbotMessages.LOGIN_REQUIRED, null, null,
-          List.of(new ChatLink(ChatbotMessages.LINK_LOGIN, "/account")));
+      return ChatReply.okWithLinks(ChatbotMessages.LOGIN_REQUIRED, List.of(ChatLink.LOGIN));
     }
     if (asksAccountInfo(question)) {
       return accountInfo(account);
@@ -77,12 +78,7 @@ public class MyAccountAnswerService {
 
   static boolean asksAccountInfo(String question) {
     String normalized = question == null ? "" : question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
-    for (String word : INFO_WORDS) {
-      if (normalized.contains(word)) {
-        return true;
-      }
-    }
-    return false;
+    return containsAny(normalized, INFO_WORDS);
   }
 
   /** 개인정보는 Claude 에 보내지 않고 그대로 보여준다. 비밀번호는 다루지 않는다. */
@@ -96,15 +92,14 @@ public class MyAccountAnswerService {
         account.getZip(), account.getCountry()));
     line(reply, "관심 카테고리", account.getFavouriteCategoryId());
     reply.append('\n').append(ChatbotMessages.ACCOUNT_EDIT_NOTE);
-    return new ChatReply("ok", reply.toString(), null, null,
-        List.of(new ChatLink(ChatbotMessages.LINK_ACCOUNT_EDIT, "/account/edit")));
+    return ChatReply.okWithLinks(reply.toString(), List.of(ChatLink.ACCOUNT_EDIT));
   }
 
   private ChatReply orderHistory(String question, Account account) {
     List<Order> orders = new ArrayList<>(orderService.getOrdersByUsername(account.getUsername()));
     List<ChatLink> links = new ArrayList<>();
     if (orders.isEmpty()) {
-      return new ChatReply("ok", ChatbotMessages.NO_ORDERS, null);
+      return ChatReply.ok(ChatbotMessages.NO_ORDERS);
     }
     orders.sort(Comparator.comparingInt(Order::getOrderId).reversed());
     if (orders.size() > MAX_ORDERS) {
@@ -129,7 +124,7 @@ public class MyAccountAnswerService {
             .append(ChatbotMessages.quizResult(animal.isQuizTaken(), animal.getQuizCount(), animal.getFirstTryCount()));
       }
     }
-    links.add(new ChatLink(ChatbotMessages.LINK_ORDER_LIST, "/order/list"));
+    links.add(ChatLink.ORDER_LIST);
     links.add(new ChatLink(ChatbotMessages.LINK_LATEST_ORDER, "/order/view?orderId=" + orders.get(0).getOrderId()));
 
     // 주소, 카드 정보는 넣지 않은 주문 요약만 Claude 에 넘긴다
@@ -140,7 +135,7 @@ public class MyAccountAnswerService {
     if (ClaudeAnswerWriter.isSafety(reply)) {
       return SupportAnswers.safety(reply);
     }
-    return new ChatReply("ok", reply, null, null, links);
+    return ChatReply.okWithLinks(reply, links);
   }
 
   private static void line(StringBuilder reply, String label, String value) {

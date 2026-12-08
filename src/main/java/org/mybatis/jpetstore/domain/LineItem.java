@@ -39,43 +39,14 @@ public class LineItem implements Serializable {
   private BigDecimal unitPrice;
   /** The item. */
   private Item item;
+  /** The product id at the time of the order. */
   private String productIdSnapshot;
+  /** The product name at the time of the order. */
   private String productNameSnapshot;
+  /** The option name at the time of the order. */
   private String optionNameSnapshot;
+  /** Whether the snapshot was saved with the order (false for orders placed before snapshots existed). */
   private boolean snapshotCaptured;
-
-  public String getProductIdSnapshot() {
-    return productIdSnapshot;
-  }
-
-  public void setProductIdSnapshot(String value) {
-    productIdSnapshot = value;
-  }
-
-  public String getProductNameSnapshot() {
-    return productNameSnapshot;
-  }
-
-  public void setProductNameSnapshot(String value) {
-    productNameSnapshot = value;
-  }
-
-  public String getOptionNameSnapshot() {
-    return optionNameSnapshot;
-  }
-
-  public void setOptionNameSnapshot(String value) {
-    optionNameSnapshot = value;
-  }
-
-  public boolean isSnapshotCaptured() {
-    return snapshotCaptured;
-  }
-
-  public void setSnapshotCaptured(boolean value) {
-    snapshotCaptured = value;
-  }
-
   /** The total. */
   private BigDecimal total;
 
@@ -225,6 +196,38 @@ public class LineItem implements Serializable {
   public void setQuantity(int quantity) {
     this.quantity = quantity;
     calculateTotal();
+  }
+
+  public String getProductIdSnapshot() {
+    return productIdSnapshot;
+  }
+
+  public void setProductIdSnapshot(String productIdSnapshot) {
+    this.productIdSnapshot = productIdSnapshot;
+  }
+
+  public String getProductNameSnapshot() {
+    return productNameSnapshot;
+  }
+
+  public void setProductNameSnapshot(String productNameSnapshot) {
+    this.productNameSnapshot = productNameSnapshot;
+  }
+
+  public String getOptionNameSnapshot() {
+    return optionNameSnapshot;
+  }
+
+  public void setOptionNameSnapshot(String optionNameSnapshot) {
+    this.optionNameSnapshot = optionNameSnapshot;
+  }
+
+  public boolean isSnapshotCaptured() {
+    return snapshotCaptured;
+  }
+
+  public void setSnapshotCaptured(boolean snapshotCaptured) {
+    this.snapshotCaptured = snapshotCaptured;
   }
 
   /**
