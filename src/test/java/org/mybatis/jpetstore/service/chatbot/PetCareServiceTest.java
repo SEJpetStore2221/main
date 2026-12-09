@@ -312,6 +312,50 @@ class PetCareServiceTest {
     assertThat(reply.getActions()).isEmpty();
   }
 
+  @Test
+  void climateQuestionAnswersTemperatureAndHumidityWithSources() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    ChatReply reply = service.answer("이구아나 적정 온도랑 습도 알려줘", null);
+    assertThat(reply.getReply()).contains("[이구아나]", "알맞은 온도·습도:", "29~33℃", "60~85%").doesNotContain("먹이:", "특징:");
+    assertThat(reply.getLinks()).extracting("url").contains(
+        "https://www.msdvetmanual.com/multimedia/table/important-husbandry-requirements-for-selected-reptiles");
+    // "온습도", "더위"도 온도·습도 질문
+    assertThat(PetCareService.topicsOf("푸들 온습도")).containsExactly(PetCareService.Topic.CLIMATE);
+    assertThat(PetCareService.topicsOf("푸들 더위 많이 타?")).contains(PetCareService.Topic.CLIMATE);
+    // 아무 주제도 없으면 온도·습도는 빼고 네 가지
+    assertThat(service.answer("이구아나?", null).getReply()).doesNotContain("알맞은 온도·습도:");
+  }
+
+  @Test
+  void climateKindQuestionCoversEveryAnimalOfThatKind() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    ChatReply reply = service.answer("강아지 적정 온도 알려줘", null);
+    assertThat(reply.getProducts()).extracting("productId").containsExactly("K9-PO-02", "K9-RT-01", "K9-RT-02");
+    assertThat(reply.getReply()).contains("20~30℃", "30~70%");
+  }
+
+  @Test
+  void climateQuestionWithoutAnimalAsksWhichOrUsesCurrentProduct() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    ChatReply which = service.answer("적정 온습도가 어떻게 돼?", null);
+    assertThat(which.getReply()).isEqualTo(ChatbotMessages.CLIMATE_WHICH_ANIMAL);
+    assertThat(which.getActions()).extracting("message").containsExactlyElementsOf(ChatbotMessages.CLIMATE_QUESTIONS);
+    // 상품 페이지에서 물으면 그 상품의 온도·습도
+    assertThat(service.answer("적정 온습도가 어떻게 돼?", "RP-LI-02").getReply()).contains("[이구아나]", "29~33℃");
+  }
+
+  @Test
+  void climateDataCoversEveryAnimalAndClaudeGetsIt() {
+    assertThat(PetClimateGuide.productIds()).hasSize(16)
+        .allSatisfy(productId -> assertThat(PetCareGuide.of(productId)).isNotNull());
+    // 수치를 확인하지 못한 항목은 지어내지 않는다
+    assertThat(PetClimateGuide.of("AV-CB-01").text).contains("습도는 확인된 권장 수치가 없어요");
+    assertThat(PetClimateGuide.of("FL-DSH-01").text).contains("습도는 확인된 권장 수치가 없지만");
+    when(answerWriter.write(eq(ClaudeAnswerWriter.Task.CARE), eq("푸들 산책은 하루 몇 번?"), contains("알맞은 온도·습도: 개가 스스로 체온을")))
+        .thenReturn(Optional.of("매일 산책해 주세요."));
+    assertThat(service.answer("푸들 산책은 하루 몇 번?", null).getReply()).startsWith("매일 산책해 주세요.");
+  }
+
   private static Product product(String id, String category, String name) {
     Product product = new Product();
     product.setProductId(id);
