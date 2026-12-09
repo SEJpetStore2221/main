@@ -345,6 +345,29 @@ class PetCareServiceTest {
   }
 
   @Test
+  void climateChoosingQuestionsGoToRecommendation() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    // 온도·습도 조건으로 동물을 고르는 질문은 되묻지 않고 상품 추천으로 넘긴다 (상품 페이지에서 물어도)
+    assertThat(service.answer("추위에 강한 강아지 추천해줘", null)).isNull();
+    assertThat(service.answer("여름에 키우기 좋은 동물 알려줘", null)).isNull();
+    assertThat(service.answer("시원한 곳에서 키울 수 있는 동물", "RP-LI-02")).isNull();
+    assertThat(service.answer("여름에 키우기 좋은 강아지는?", null)).isNull();
+    // "따뜻한 성격"은 온도 질문이 아니다
+    assertThat(PetCareService.topicsOf("따뜻한 성격의 고양이")).doesNotContain(PetCareService.Topic.CLIMATE);
+    assertThat(PetCareService.topicsOf("겨울에 따뜻하게 해줘야 해?")).contains(PetCareService.Topic.CLIMATE);
+  }
+
+  @Test
+  void sameSourceIsLinkedOnce() {
+    when(answerWriter.write(any(), anyString(), anyString())).thenReturn(Optional.empty());
+    // 이구아나 키우는 법과 온도·습도가 같은 PetMD 페이지를 출처로 쓴다
+    ChatReply reply = service.answer("이구아나 키우는 법이랑 습도", null);
+    assertThat(reply.getLinks()).extracting("url").contains("https://www.petmd.com/reptile/green-iguana-care-sheet")
+        .doesNotHaveDuplicates();
+    assertThat(service.answer("강아지 적정 온도 알려줘", null).getLinks()).extracting("url").doesNotHaveDuplicates();
+  }
+
+  @Test
   void climateDataCoversEveryAnimalAndClaudeGetsIt() {
     assertThat(PetClimateGuide.productIds()).hasSize(16)
         .allSatisfy(productId -> assertThat(PetCareGuide.of(productId)).isNotNull());

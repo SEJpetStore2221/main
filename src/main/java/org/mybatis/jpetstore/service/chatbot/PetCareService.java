@@ -75,8 +75,9 @@ public class PetCareService {
     // 온도·습도(물고기는 수온·염도). "덥석", "추천"과 섞이지 않게 활용형으로 적는다. 겨울·여름 나기는 키우는 법과 함께 보여준다
     TOPIC_KEYWORDS.put(Topic.CLIMATE,
         List.of("온도", "습도", "수온", "염도", "몇도", "더위", "더워", "더운", "덥다", "덥나", "덥지", "덥게", "덥고", "추위", "추워", "추운", "춥다",
-            "춥나", "춥지", "춥게", "춥고", "여름", "겨울", "에어컨", "냉방", "난방", "보일러", "히터", "보온", "따뜻", "시원", "가습", "제습", "건조해",
-            "건조한공기", "공기가건조", "실내공기", "열사병", "일사병", "찬바람", "외풍", "temperature", "humidity"));
+            "춥나", "춥지", "춥게", "춥고", "여름", "겨울", "에어컨", "냉방", "난방", "보일러", "히터", "보온", "따뜻하게", "따뜻한곳", "따뜻해야", "시원하게",
+            "시원한곳", "시원해야", "가습", "제습", "건조해", "건조한공기", "공기가건조", "실내공기", "열사병", "일사병", "찬바람", "외풍", "temperature",
+            "humidity"));
   }
 
   /** "골든 리트리버 암", "암에 잘 걸려?"의 암. "암컷", "암수"는 아니다. 한 글자라 낱말 앞이 띄어져 있을 때만 본다. */
@@ -85,6 +86,9 @@ public class PetCareService {
   /** "키우기 쉬운 강아지 추천해줘"처럼 종류 중에서 고르는 질문. 이런 질문은 종류 전체 정보를 늘어놓지 않고 상품 추천으로 넘긴다. */
   private static final List<String> CHOOSING_WORDS = List.of("추천", "어떤게", "어떤거", "어떤애가", "어떤동물이", "뭐가좋", "뭐가나", "뭘키우",
       "뭐키우", "고르", "골라", "중에", "중에서", "비교", "쉬운", "초보", "입문", "제일", "가장");
+  /** 온도·습도 질문 중 동물을 고르는 말 ("여름에 키우기 좋은 동물", "추운 집에서 키울 수 있는 동물"). */
+  private static final List<String> CHOOSING_PHRASES = List.of("키울수있", "키울만한", "키우기좋", "키우기적합", "키우기괜찮", "기를수있",
+      "잘맞는동물", "맞는동물", "좋은동물", "적합한동물");
 
   /** 의도 분류에 쓰는 키워드 (네 주제의 키워드 전부). */
   static final List<String> INTENT_KEYWORDS;
@@ -128,8 +132,9 @@ public class PetCareService {
         }
       }
     }
-    // "적정 온도가 몇 도야?"처럼 동물 없이 온도·습도만 물으면 지금 보는 상품으로, 그것도 없으면 어떤 동물인지 묻는다 (동물마다 기준이 달라 추천으로 넘기지 않는다)
-    if (productIds.isEmpty() && asksClimate(question)) {
+    // "적정 온도가 몇 도야?"처럼 동물 없이 온도·습도만 물으면 지금 보는 상품으로, 그것도 없으면 어떤 동물인지 묻는다 (동물마다 기준이 달라 추천으로 넘기지 않는다).
+    // "추위에 강한 강아지 추천해줘", "여름에 키우기 좋은 동물"처럼 동물을 고르는 질문은 상품 추천으로 넘긴다
+    if (productIds.isEmpty() && asksClimate(question) && !asksToChoose(question)) {
       if (PetClimateGuide.of(currentProductId) == null) {
         return ChatReply.ok(ChatbotMessages.CLIMATE_WHICH_ANIMAL).withActions(ChatbotMessages.climateActions());
       }
@@ -193,6 +198,12 @@ public class PetCareService {
     if (reply.length() == 0) {
       return null;
     }
+    // 여러 동물·주제가 같은 출처를 쓰면 (예: 금붕어 키우는 법과 수온 모두 PetSmart) 링크는 한 번만
+    Map<String, ChatLink> uniqueSources = new LinkedHashMap<>();
+    for (ChatLink source : sources) {
+      uniqueSources.putIfAbsent(source.getUrl(), source);
+    }
+    sources = new ArrayList<>(uniqueSources.values());
     // 답변 문장은 Claude 가 위 정보만 근거로 질문에 맞게 쓴다. 쓸 수 없으면 정리한 정보를 그대로 보여준다
     String answer = answerWriter == null ? reply.toString()
         : answerWriter.write(asksWhy(question) ? ClaudeAnswerWriter.Task.CARE_REASON : ClaudeAnswerWriter.Task.CARE,
@@ -272,17 +283,25 @@ public class PetCareService {
     if (mentionsCancer(question)) {
       return true;
     }
-    for (Topic topic : List.of(Topic.TRAITS, Topic.HEALTH, Topic.FOOD, Topic.CLIMATE)) {
+    for (Topic topic : List.of(Topic.TRAITS, Topic.HEALTH, Topic.FOOD)) {
       if (containsAny(normalized, TOPIC_KEYWORDS.get(topic))) {
         return true;
       }
     }
-    return false;
+    // 온도·습도만 물을 때는 "여름에 키우기 좋은 강아지"처럼 고르는 말이 없을 때만
+    return asksClimate(question) && !asksToChoose(question);
   }
 
   /** 질문에 병으로서의 "암"이 나오는지 (띄어쓰기를 지우기 전의 질문). */
   static boolean mentionsCancer(String question) {
     return question != null && CANCER.matcher(question.toLowerCase(Locale.ROOT)).find();
+  }
+
+  /** 종류 중에서 고르거나 살 동물을 찾는 질문인지 ("키우기 쉬운 강아지 추천해줘", "시원한 곳에서 키울 수 있는 동물"). */
+  private static boolean asksToChoose(String question) {
+    String normalized = question.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    return containsAny(normalized, CHOOSING_WORDS) || containsAny(normalized, CHOOSING_PHRASES)
+        || ChatbotService.wantsToBuy(question);
   }
 
   /** 온도·습도(수온·염도, 더위·추위 포함)를 묻는지. */
