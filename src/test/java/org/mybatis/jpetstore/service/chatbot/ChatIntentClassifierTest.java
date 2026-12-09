@@ -50,6 +50,18 @@ class ChatIntentClassifierTest {
   }
 
   @Test
+  void climateQuestionsAreCareNotPrice() {
+    assertThat(classifier.classify("고양이 적정 온도 얼마야?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("금붕어 수온 몇 도로 맞춰?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("앵무새 습도는?")).isEqualTo(Intent.CARE);
+    assertThat(classifier.classify("불독 여름에 에어컨 틀어줘야 해?")).isEqualTo(Intent.CARE);
+    // 가격·재고를 함께 물으면 가격/수량
+    assertThat(classifier.classify("온도계 가격 얼마야?")).isEqualTo(Intent.PRICE_STOCK);
+    // 지금 아픈 증상은 여전히 동물병원 안내
+    assertThat(classifier.classify("강아지 열사병 증상")).isEqualTo(Intent.EMERGENCY);
+  }
+
+  @Test
   void reviewQuestions() {
     assertThat(classifier.classify("이 상품 후기 알려줘")).isEqualTo(Intent.REVIEW);
     assertThat(classifier.classify("리뷰 보여줘")).isEqualTo(Intent.REVIEW);

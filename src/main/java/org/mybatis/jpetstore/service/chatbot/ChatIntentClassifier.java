@@ -222,6 +222,10 @@ public class ChatIntentClassifier {
     if (PetFoodSafety.isFoodSafetyQuestion(normalized)) {
       return Intent.FOOD_SAFETY;
     }
+    // "고양이 적정 온도 얼마야?", "습도 몇으로 맞춰?"는 가격이 아니라 온도·습도 질문 ("재고", "가격"이 함께 있으면 가격/수량)
+    if (PetCareService.asksClimate(normalized) && !containsAny(normalized, PRICE_STOCK_KEYWORDS)) {
+      return Intent.CARE;
+    }
     // "핀치 몇 마리 키워야 해?"는 남은 수량이 아니라 함께 키울 마리 수 질문
     String priceText = containsAny(normalized, "키우", "키워", "키울", "같이", "함께") ? normalized.replace("몇마리", "")
         : normalized;

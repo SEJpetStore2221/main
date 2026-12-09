@@ -214,6 +214,16 @@ public final class ChatbotMessages {
 
   public static final String CARE_DISCLAIMER = "※ 공개 자료를 요약한 일반 정보예요. 건강 문제는 꼭 수의사와 상담하세요.";
 
+  /** 동물 없이 온도·습도만 물었을 때 (상품 페이지도 아님). */
+  public static final String CLIMATE_WHICH_ANIMAL = "알맞은 온도와 습도는 동물마다 달라요. 어떤 동물이 궁금하세요? '불독 적정 온도', '금붕어 수온'처럼 동물 이름을 넣어 물어봐 주세요.";
+  /** 종류별 온도·습도 질문 버튼. */
+  public static final List<String> CLIMATE_QUESTIONS = List.of("강아지 적정 온도·습도 알려줘", "고양이 적정 온도·습도 알려줘", "새 적정 온도·습도 알려줘",
+      "물고기 적정 수온 알려줘", "파충류 적정 온도·습도 알려줘");
+
+  public static List<ChatAction> climateActions() {
+    return CLIMATE_QUESTIONS.stream().map(ChatAction::question).toList();
+  }
+
   // ---- 사람 음식 / 위험한 음식 (PetFoodSafety) ----
 
   public static final String FOOD_ASK_ANIMAL = "어떤 동물에게 먹이려는지 알려주시면 그 동물에 맞게 알려드릴게요. 예) 강아지 포도 먹여도 돼?";
